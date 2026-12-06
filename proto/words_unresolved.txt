@@ -1,0 +1,17 @@
+# Слова из lookup_tray.log, на которых quickmt-en-ru дал сбой. Формат: слово<TAB>что выдал quickmt<TAB>причина
+# Строки с # пропускаются. Файл можно использовать как есть: python lookup.py --words words_unresolved.txt
+meticulous	meticulously	не переведено (английская форма)
+parchment	parchment	не переведено
+resonant	Resonant	не переведено
+rueful	rueful	не переведено
+linguae	Lingua	не переведено (латынь)
+traced	track	не переведено
+finger	♪	мусорный символ
+exact	♦	мусорный символ
+a	♪	мусорный символ
+dissolved	Идеи	неверное значение
+charted	Схем	неверное значение, обрезано
+crossed	Перекресток	неверная часть речи
+delirious	бред	неверная часть речи
+along	В	слишком общий вариант
+beneath	Вниз	неверное значение

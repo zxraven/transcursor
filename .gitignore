@@ -1,0 +1,29 @@
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.venv/
+venv/
+
+# Models (large binary weights, downloaded separately)
+proto/models/
+models/
+
+# Runtime logs & backups
+*.log
+*.log.*
+*.bak
+*.tmp
+
+# Build artifacts
+build/
+dist/
+proto/build/
+proto/dist/
+
+# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
