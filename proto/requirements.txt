@@ -8,4 +8,4 @@ ctranslate2
 sentencepiece
 huggingface_hub
 pystray
-transformers>=4.40   # only for the NLLB tokenizer
+tokenizers>=0.15
