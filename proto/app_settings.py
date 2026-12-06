@@ -10,9 +10,17 @@ import configparser
 import json
 import os
 import re
+import sys
 from collections import namedtuple
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+
+def _base_dir() -> str:
+    if getattr(sys, 'frozen', False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+HERE = _base_dir()
 SETTINGS_PATH = os.path.join(HERE, 'settings.ini')
 LEGACY_JSON = os.path.join(HERE, 'settings.json')
 
@@ -23,6 +31,9 @@ SPEC = [
       'Сочетание клавиш, которое включает и выключает непрерывный режим.\n'
       'Модификаторы ctrl, alt, shift, win и одна клавиша, например: ctrl+alt+t, ctrl+shift+f9 или просто f9.\n'
       'Проще менять через меню значка в трее.'),
+    S('general', 'region_hotkey', 'ctrl+alt+r', 'hotkey', None, None,
+      'Сочетание клавиш для перевода выделенной рамкой области экрана (картинки, видео, PDF).\n'
+      'Работает даже при выключенном непрерывном режиме.'),
     S('general', 'variants', 1, 'int', 1, 5,
       'Сколько вариантов перевода слова показывать в первой строке (1-5). Варианты разделены " | ".'),
     S('general', 'context', True, 'bool', None, None,
@@ -31,7 +42,7 @@ SPEC = [
       'Переводить фразу, когда ты копируешь английский текст (Ctrl+C). Работает, пока режим включён (зелёная точка). yes или no.'),
     S('general', 'clip_min_words', 2, 'int', 1, 50,
       'Фильтр буфера: минимум слов в тексте. Одиночные слова, ссылки и пароли без пробелов не переводятся.'),
-    S('general', 'clip_max_chars', 400, 'int', 20, 3000,
+    S('general', 'clip_max_chars', 1200, 'int', 20, 5000,
       'Фильтр буфера: длиннее этого текст не переводится. Не переводятся также русский текст, ссылки, пути, код и данные из менеджеров паролей.'),
     S('appearance', 'font', 'Tahoma', 'str', None, None,
       'Шрифт карточки. Список установленных шрифтов: python lookup.py --list-fonts'),
@@ -48,7 +59,7 @@ SPEC = [
     S('appearance', 'bold_word', True, 'bool', None, None,
       'Перевод слова в первой строке карточки полужирным (yes или no).'),
     S('appearance', 'bold_in_context', True, 'bool', None, None,
-      'Во второй строке выделять полужирным перевод этого слова, остальной текст обычный (yes или no). Совпадение ищется по началу слова, окончания могут отличаться.'),
+      'Во второй строке выделять полужирным перевод этого слова, остальной текст обычный (yes или no).'),
     S('advanced', 'dwell', 0.12, 'float', 0.0, 5.0,
       'Сколько секунд курсор должен постоять на месте перед новым переводом.'),
     S('advanced', 'region_w', 560, 'int', 120, 2000,
@@ -58,13 +69,13 @@ SPEC = [
     S('advanced', 'beam', 2, 'int', 1, 8,
       'Ширина луча перевода: больше точнее, но медленнее. Применяется после перезапуска.'),
     S('advanced', 'threads', 4, 'int', 1, 32,
-      'Потоки процессора для перевода. Применяется после перезапуска.'),
-    S('advanced', 'device', 'cpu', 'choice:cpu,cuda,auto', None, None,
+      'Потоки процессора для OCR и перевода. Применяется после перезапуска.'),
+    S('advanced', 'device', 'auto', 'choice:cpu,cuda,auto', None, None,
       'Где считать перевод: cpu, cuda или auto. Применяется после перезапуска.'),
     S('advanced', 'model_dir', 'models/nllb-1.3b', 'str', None, None,
       'Папка модели перевода (относительно папки приложения). Применяется после перезапуска.'),
     S('advanced', 'phrase_close_px', 12, 'int', 2, 300,
-      'Карточка перевода фразы закрывается, когда мышь сдвинулась больше чем на столько пикселей.'),
+      'Карточка перевода фразы или области закрывается, когда мышь сдвинулась больше чем на столько пикселей.'),
     S('advanced', 'verbose', False, 'bool', None, None,
       'Писать в лог найденное слово и перевод (yes или no). По умолчанию в лог попадают только тайминги и ошибки.'),
 ]

@@ -1,12 +1,11 @@
-"""Tray app: translates the English word under the cursor, in a card next to the cursor.
+"""Tray app: translates English words under the cursor, copied phrases, and selected screen regions.
 
 A tray icon is the whole UI. Gray dot = continuous mode off, green dot = on.
-Menu: the hotkey setting (toggles continuous mode) and Exit. Everything else is in settings.ini next to the app.
+Menu: region capture, hotkey settings, Exit. Everything else is in settings.ini next to the app.
 Start it with lookup_tray.pyw (no console window). Logs: lookup_tray.log (timings and errors, no screen text).
 """
 from __future__ import annotations
 
-import json
 import logging
 import math
 import os
@@ -16,17 +15,17 @@ import sys
 import threading
 import time
 from logging.handlers import RotatingFileHandler
-from types import SimpleNamespace
 
 import app_settings as st
 import lookup as lk
 import lookup_core as lc
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = lc.app_dir()
 LOG_PATH = os.path.join(HERE, 'lookup_tray.log')
 DEFAULTS = st.DEFAULTS
 
 log = logging.getLogger('lookup_tray')
+_MUTEX_HANDLE = None
 
 
 # ------------------------------------------------------------------ hotkey
@@ -84,18 +83,29 @@ def valid_hotkey(mods, key) -> bool:
 
 
 class Hotkeys:
-    """Global key listener callbacks: toggles on the configured hotkey, or reports a combination while capturing."""
+    """Global key listener callbacks: fires named bindings or reports a combination while capturing."""
 
-    def __init__(self, hotkey: str, on_toggle, on_capture):
+    def __init__(self, hotkey: str, on_toggle, on_capture,
+                 region_hotkey: str | None = None, on_region=None):
         self.mods, self.key = parse_hotkey(hotkey)
+        self.bindings: dict[str, tuple[frozenset[str], str, object]] = {
+            'hotkey': (self.mods, self.key, on_toggle),
+        }
+        if region_hotkey and on_region is not None:
+            rm, rk = parse_hotkey(region_hotkey)
+            self.bindings['region_hotkey'] = (rm, rk, on_region)
         self.held: set[str] = set()
-        self.down = False
+        self.down_keys: set[str] = set()
         self.capturing = False
         self.on_toggle = on_toggle
         self.on_capture = on_capture
 
-    def set(self, hotkey: str):
-        self.mods, self.key = parse_hotkey(hotkey)
+    def set(self, hotkey: str, name: str = 'hotkey'):
+        mods, key = parse_hotkey(hotkey)
+        if name == 'hotkey':
+            self.mods, self.key = mods, key
+        if name in self.bindings:
+            self.bindings[name] = (mods, key, self.bindings[name][2])
 
     def press(self, key):
         m = mod_of(key)
@@ -111,16 +121,23 @@ class Hotkeys:
             else:
                 self.on_capture((frozenset(self.held), k))
             return
-        if k == self.key and frozenset(self.held) == self.mods and not self.down:
-            self.down = True     # auto-repeat of a held key must not toggle again
-            self.on_toggle()
+        if k in self.down_keys:
+            return
+        held_now = frozenset(self.held)
+        for _name, (mods, bkey, cb) in self.bindings.items():
+            if k == bkey and held_now == mods:
+                self.down_keys.add(k)    # auto-repeat of a held key must not trigger again
+                cb()
+                return
 
     def release(self, key):
         m = mod_of(key)
         if m:
             self.held.discard(m)
-        elif key_id(key) == self.key:
-            self.down = False
+        else:
+            k = key_id(key)
+            if k:
+                self.down_keys.discard(k)
 
 
 # ------------------------------------------------------------------ tray icon
@@ -163,10 +180,17 @@ def clip_is_private() -> bool:
     return any(u.IsClipboardFormatAvailable(i) for i in _private_ids)
 
 
+def normalize_phrase(text: str) -> str:
+    """Clean whitespace while preserving paragraph breaks for multi-paragraph clipboard phrases."""
+    lines = [' '.join(ln.split()) for ln in re.split(r'\r?\n+', text.strip())]
+    return '\n'.join(ln for ln in lines if ln)
+
+
 # ------------------------------------------------------------------ worker
 
 def run_worker(app, get_pos=None, grab=None, sleep=time.sleep):
-    """Continuous mode: when the cursor rests on a new spot, grab a crop, OCR, translate, publish to the card."""
+    """Continuous mode: when the cursor rests on a new spot, grab a crop, OCR, translate, publish to the card.
+    Also watches mouse movement to auto-close phrase/region cards even when continuous mode is off."""
     cfg = app.cfg
     if get_pos is None:
         from pynput import mouse
@@ -190,6 +214,22 @@ def run_worker(app, get_pos=None, grab=None, sleep=time.sleep):
             pos = get_pos()
             if math.hypot(pos[0] - last_pos[0], pos[1] - last_pos[1]) > 3:
                 last_pos, last_move = pos, now
+
+            # Pause word lookups while the fullscreen region selector is active
+            if app.busy_overlay.is_set():
+                lookup_pos = shown_pos = None
+                sleep(0.05)
+                continue
+
+            # Phrase / region card: closes on mouse move regardless of whether continuous mode is on
+            ph = app.phrase_pos()
+            if ph:
+                if math.hypot(pos[0] - ph[0], pos[1] - ph[1]) > cfg['phrase_close_px']:
+                    app.hide()
+                    lookup_pos = shown_pos = None
+                sleep(0.025)
+                continue
+
             on = app.mode.is_set()
             if not on:
                 if was_on:
@@ -200,27 +240,23 @@ def run_worker(app, get_pos=None, grab=None, sleep=time.sleep):
                 continue
             forced = not was_on
             was_on = True
-            ph = app.phrase_pos()
-            if ph:      # a phrase card is up: it closes when the mouse moves, and no word lookups meanwhile
-                if math.hypot(pos[0] - ph[0], pos[1] - ph[1]) > cfg['phrase_close_px']:
-                    app.hide()
-                    lookup_pos = shown_pos = None     # the next rest of the cursor looks the word up again
-                sleep(0.025)
-                continue
             moved = lookup_pos is None or math.hypot(pos[0] - lookup_pos[0], pos[1] - lookup_pos[1]) > 6
             if shown_pos and math.hypot(pos[0] - shown_pos[0], pos[1] - shown_pos[1]) > 40:
                 app.hide()           # the card would point at a word the cursor has left
                 shown_pos = None
             if forced or (moved and now - last_move >= cfg['dwell']):
                 lookup_pos = pos
+                pgen = app.phrase_gen()
                 t0 = time.perf_counter()
                 img, left, top = grab(pos[0], pos[1])
                 t1 = time.perf_counter()
-                res = lc.lookup(app.ocr, app.translate, img, pos[0] - left, pos[1] - top, context=cfg['context'], variants=cfg['variants'])
-                if app.phrase_pos():
-                    pass        # a phrase card appeared while we were working: it wins
+                res = lc.lookup(app.ocr, app.translate, img, pos[0] - left, pos[1] - top,
+                                context=cfg['context'], variants=cfg['variants'],
+                                align=cfg['bold_in_context'])
+                if app.phrase_pos() or app.phrase_gen() != pgen or app.busy_overlay.is_set():
+                    pass        # a phrase/region translation started or appeared while we worked: it wins
                 elif res.hit:
-                    app.show(app.next_seq(), res.word_ru, res.line_ru, pos)
+                    app.show(app.next_seq(), res.word_ru, res.line_ru, pos, aligned=res.aligned)
                     shown_pos = pos
                 else:
                     app.hide()
@@ -229,6 +265,8 @@ def run_worker(app, get_pos=None, grab=None, sleep=time.sleep):
                        f"ocr={res.ms_ocr:.0f}ms translate={res.ms_tr:.0f}ms")
                 if cfg['verbose'] and res.hit:
                     msg += f" | {res.hit.word!r} -> {res.word_ru!r} / {res.line_ru!r}"
+                    if res.aligned:
+                        msg += f" [align={res.aligned}]"
                 log.info(msg)
             sleep(0.025)
         except Exception:
@@ -247,34 +285,54 @@ class App:
         self.mode = threading.Event()
         self.stop = threading.Event()
         self.ready = threading.Event()
+        self.busy_overlay = threading.Event()
         self.cmdq: queue.Queue = queue.Queue()
         self.ocr = None
         self.translate = None
         self.icon = None
         self.card = None
         self.dialog = None
+        self.dialog_key = 'hotkey'
+        self.selector = None
         self.status_label = None
-        self.hotkeys = Hotkeys(cfg['hotkey'], self.toggle, lambda combo: self.cmdq.put(('captured', combo)))
+        self.hotkeys = Hotkeys(
+            cfg['hotkey'],
+            self.toggle,
+            lambda combo: self.cmdq.put(('captured', combo)),
+            region_hotkey=cfg.get('region_hotkey', DEFAULTS['region_hotkey']),
+            on_region=lambda: self.cmdq.put(('region',)),
+        )
         self._images = {}
         self.settings_mtime = st.mtime()
         self._poll_n = 0
         self._seq = 0
+        self._phrase_gen = 0
         self.clip_seq = clip_sequence()
         self.clip_fails = 0
         self.mouse = None
 
-    # -- card state (called from the worker thread)
-    def show(self, seq, tr, ctx, pos, kind='word'):
+    # -- card state (called from worker / phrase / region threads)
+    def show(self, seq, tr, ctx, pos, kind='word', aligned=None):
         with self.lock:
-            self.state.update(visible=True, seq=seq, tr=tr, ctx=ctx, pos=pos, kind=kind)
+            self.state.update(visible=True, seq=seq, tr=tr, ctx=ctx, pos=pos, kind=kind,
+                              aligned=list(aligned) if aligned else [])
 
     def next_seq(self):
         with self.lock:
             self._seq += 1
             return self._seq
 
+    def bump_phrase_gen(self):
+        with self.lock:
+            self._phrase_gen += 1
+            return self._phrase_gen
+
+    def phrase_gen(self):
+        with self.lock:
+            return self._phrase_gen
+
     def phrase_pos(self):
-        """Position of the visible phrase card, or None."""
+        """Position of the visible phrase/region card, or None."""
         with self.lock:
             st_ = self.state
             return tuple(st_['pos']) if st_.get('visible') and st_.get('kind') == 'phrase' else None
@@ -314,8 +372,12 @@ class App:
     def build_tray(self):
         import pystray
         menu = pystray.Menu(
+            pystray.MenuItem(lambda item: f"Перевести область ({display_hotkey(self.cfg['region_hotkey'])})",
+                             lambda icon, item: self.cmdq.put(('region',))),
             pystray.MenuItem(lambda item: f"Горячая клавиша: {display_hotkey(self.cfg['hotkey'])}…",
-                             lambda icon, item: self.cmdq.put(('hotkey',))),
+                             lambda icon, item: self.cmdq.put(('hotkey', 'hotkey'))),
+            pystray.MenuItem(lambda item: f"Клавиша области: {display_hotkey(self.cfg['region_hotkey'])}…",
+                             lambda icon, item: self.cmdq.put(('hotkey', 'region_hotkey'))),
             pystray.MenuItem('Выход', lambda icon, item: self.cmdq.put(('quit',))),
         )
         self._images[False] = make_icon(False)
@@ -325,7 +387,7 @@ class App:
     def load_models(self):
         try:
             t = time.perf_counter()
-            self.ocr = lc.Ocr()
+            self.ocr = lc.Ocr(threads=self.cfg['threads'])
             import numpy as np
             self.ocr.pick(np.zeros((self.cfg['region_h'], self.cfg['region_w'], 3), np.uint8), 10, 10)
             mdir = self.cfg['model_dir']
@@ -348,7 +410,10 @@ class App:
                     self.shutdown()
                     return
                 if cmd[0] == 'hotkey':
-                    self.open_dialog()
+                    key_name = cmd[1] if len(cmd) > 1 else 'hotkey'
+                    self.open_dialog(key_name)
+                elif cmd[0] == 'region':
+                    self.open_region_selector()
                 elif cmd[0] == 'captured':
                     self.on_captured(cmd[1])
                 elif cmd[0] == 'error':
@@ -368,6 +433,58 @@ class App:
             except Exception:
                 log.exception('settings reload failed')
         self.card.root.after(100, self.poll)
+
+    # -- screen region selector ("рамка по экрану")
+    def open_region_selector(self):
+        if not self.ready.is_set() or self.selector is not None or self.dialog is not None:
+            return
+        self.busy_overlay.set()
+        self.hide()
+        self.selector = lk.RegionSelector(self.card.root, self._on_region_selected, self._on_region_cancelled)
+
+    def _on_region_cancelled(self):
+        self.selector = None
+        self.busy_overlay.clear()
+
+    def _on_region_selected(self, rect, end_pos):
+        self.selector = None
+        self.busy_overlay.clear()
+        gen = self.bump_phrase_gen()
+        threading.Thread(target=self.translate_region, args=(rect, end_pos, gen), daemon=True).start()
+
+    def translate_region(self, rect, end_pos, gen):
+        try:
+            import mss
+            t0 = time.perf_counter()
+            with mss.mss() as sct:
+                img = lk.grab_rect(sct, *rect)
+            t1 = time.perf_counter()
+            if img is None:
+                return
+            text = self.ocr.read_region(img)
+            t2 = time.perf_counter()
+            if not text:
+                log.info('region: no text found (rect=%s ocr=%.0fms)', rect, (t2 - t1) * 1000)
+                return
+            tr = self.translate.line(text)
+            t3 = time.perf_counter()
+            if not tr or self.phrase_gen() != gen:
+                return
+            if self.mouse is None:
+                from pynput import mouse
+                self.mouse = mouse.Controller()
+            try:
+                pos = tuple(self.mouse.position)
+            except Exception:
+                pos = end_pos
+            self.show(self.next_seq(), tr, '', pos, kind='phrase')
+            msg = (f'region rect={rect[2]}x{rect[3]} chars={len(text)} '
+                   f'grab={(t1 - t0) * 1000:.0f}ms ocr={(t2 - t1) * 1000:.0f}ms translate={(t3 - t2) * 1000:.0f}ms')
+            if self.cfg['verbose']:
+                msg += f' | {text!r} -> {tr!r}'
+            log.info(msg)
+        except Exception:
+            log.exception('region translation failed')
 
     # -- clipboard mode: a copied English phrase is translated into a card at the cursor
     def _clip_text(self):
@@ -396,14 +513,18 @@ class App:
         if not ok:
             log.info('clipboard: skipped (%s)', why)
             return
-        threading.Thread(target=self.translate_phrase, args=(' '.join(text.split()),), daemon=True).start()
+        gen = self.bump_phrase_gen()
+        cleaned = normalize_phrase(text)
+        threading.Thread(target=self.translate_phrase, args=(cleaned, gen), daemon=True).start()
 
-    def translate_phrase(self, text):
+    def translate_phrase(self, text, gen=None):
         try:
             t0 = time.perf_counter()
             tr = self.translate.line(text)
             ms = (time.perf_counter() - t0) * 1000
             if not tr or not self.mode.is_set():
+                return
+            if gen is not None and self.phrase_gen() != gen:
                 return
             if self.mouse is None:
                 from pynput import mouse
@@ -433,7 +554,9 @@ class App:
             return
         self.cfg.update(new)
         if 'hotkey' in changed:
-            self.hotkeys.set(new['hotkey'])
+            self.hotkeys.set(new['hotkey'], 'hotkey')
+        if 'region_hotkey' in changed:
+            self.hotkeys.set(new['region_hotkey'], 'region_hotkey')
         if changed & st.STYLE_KEYS:
             self.card.apply_style()
         if changed & st.RESTART_KEYS:
@@ -456,17 +579,19 @@ class App:
         with self.lock:
             self.state['quit'] = True
 
-    def open_dialog(self):
+    def open_dialog(self, key_name: str = 'hotkey'):
         import tkinter as tk
         if self.dialog is not None:
             self.dialog.lift()
             return
+        self.dialog_key = key_name
+        title = 'Горячая клавиша' if key_name == 'hotkey' else 'Клавиша перевода области'
         top = self.dialog = tk.Toplevel(self.card.root)
-        top.title('Горячая клавиша')
+        top.title(title)
         top.resizable(False, False)
         top.attributes('-topmost', True)
         tk.Label(top, justify='left', padx=16, pady=10, text=(
-            f"Сейчас: {display_hotkey(self.cfg['hotkey'])}\n\n"
+            f"Сейчас: {display_hotkey(self.cfg[key_name])}\n\n"
             "Нажми новое сочетание: модификатор (Ctrl, Alt, Shift, Win) + клавиша\n"
             "или одну из клавиш F1 – F24.  Esc: отмена.")).pack()
         self.status_label = tk.Label(top, text=' ', fg='#b00020', padx=16)
@@ -494,11 +619,16 @@ class App:
             self.status_label.config(text='Нужен модификатор (Ctrl, Alt, Shift, Win) или клавиша F1 – F24')
             return
         hk = format_hotkey(mods, key)
-        self.cfg['hotkey'] = hk
+        key_name = self.dialog_key
+        other = 'region_hotkey' if key_name == 'hotkey' else 'hotkey'
+        if hk == self.cfg.get(other):
+            self.status_label.config(text='Это сочетание уже занято другой функцией')
+            return
+        self.cfg[key_name] = hk
         st.save(self.cfg)
         self.settings_mtime = st.mtime()
-        self.hotkeys.set(hk)
-        log.info('hotkey set to %s', hk)
+        self.hotkeys.set(hk, key_name)
+        log.info('%s set to %s', key_name, hk)
         self.close_dialog()
         self.refresh_tray()
 
@@ -513,7 +643,8 @@ class App:
         threading.Thread(target=self.load_models, daemon=True).start()
         threading.Thread(target=run_worker, args=(self,), daemon=True).start()
         self.card.root.after(100, self.poll)
-        log.info('started, hotkey %s, card hidden from capture: %s', self.cfg['hotkey'], self.card.affinity_ok)
+        log.info('started, hotkey %s, region %s, card hidden from capture: %s',
+                 self.cfg['hotkey'], self.cfg['region_hotkey'], self.card.affinity_ok)
         try:
             self.card.run()
         finally:
@@ -527,22 +658,45 @@ class App:
 
 
 def single_instance() -> bool:
+    global _MUTEX_HANDLE
     if sys.platform != 'win32':
         return True
     import ctypes
-    ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\LookupTrayTranslator')
+    _MUTEX_HANDLE = ctypes.windll.kernel32.CreateMutexW(None, False, 'Local\\LookupTrayTranslator')
     return ctypes.windll.kernel32.GetLastError() != 183   # ERROR_ALREADY_EXISTS
 
 
 def setup_logging():
+    if log.handlers:
+        return
     h = RotatingFileHandler(LOG_PATH, maxBytes=500_000, backupCount=1, encoding='utf-8')
     h.setFormatter(logging.Formatter('%(asctime)s %(levelname)s %(message)s'))
     log.addHandler(h)
     log.setLevel(logging.INFO)
 
 
+def _self_check(cfg: dict) -> int:
+    """Headless smoke test (used to verify PyInstaller builds): loads OCR + translator, runs one lookup."""
+    import numpy as np
+    t0 = time.perf_counter()
+    ocr = lc.Ocr(threads=cfg['threads'])
+    ocr.pick(np.zeros((cfg['region_h'], cfg['region_w'], 3), np.uint8), 10, 10)
+    mdir = cfg['model_dir']
+    mdir = mdir if os.path.isabs(mdir) else os.path.join(HERE, mdir)
+    if os.path.exists(os.path.join(mdir, 'model.bin')):
+        tr = lc.make_translator(mdir, cfg['beam'], cfg['threads'], cfg['device'])
+        out = tr.line('Hello world. How are you?')
+        log.info('self-check ok in %.1fs: %r', time.perf_counter() - t0, out)
+    else:
+        log.info('self-check ok (OCR only, no model at %s) in %.1fs', mdir, time.perf_counter() - t0)
+    return 0
+
+
 def main():
     setup_logging()
+    if '--check' in sys.argv:
+        cfg, _ = st.load()
+        raise SystemExit(_self_check(cfg))
     if not single_instance():
         log.info('already running, exit')
         return

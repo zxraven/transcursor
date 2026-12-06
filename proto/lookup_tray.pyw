@@ -1,10 +1,18 @@
-# Starts the tray translator without a console window (pythonw runs .pyw files).
+# Starts the tray translator without a console window (pythonw runs .pyw files; also entry point for PyInstaller).
 import os
 import sys
 import traceback
 
-HERE = os.path.dirname(os.path.abspath(__file__))
-sys.path.insert(0, HERE)
+
+def _app_dir():
+    if getattr(sys, 'frozen', False):
+        return os.path.dirname(os.path.abspath(sys.executable))
+    return os.path.dirname(os.path.abspath(__file__))
+
+
+HERE = _app_dir()
+if not getattr(sys, 'frozen', False) and HERE not in sys.path:
+    sys.path.insert(0, HERE)
 
 try:
     import tray_app
@@ -18,11 +26,11 @@ except BaseException:
             f.write(msg)
     except Exception:
         pass
-    try:   # no console under pythonw: show the error in a window instead of failing silently
+    try:   # no console under pythonw / windowed exe: show the error in a window instead of failing silently
         import tkinter
         from tkinter import messagebox
         r = tkinter.Tk()
         r.withdraw()
-        messagebox.showerror('Перевод слова: ошибка запуска', msg[-1800:])
+        messagebox.showerror('Transcursor: ошибка запуска', msg[-1800:])
     except Exception:
         pass

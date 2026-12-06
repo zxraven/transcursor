@@ -1,23 +1,24 @@
-"""Overlay card, screen grab and test commands for the word-under-cursor translator.
+"""Overlay card, screen region selector, screen grab and test commands for Transcursor.
 
-The tray app is tray_app.py (start it with lookup_tray.pyw). This module also has two test commands:
+The tray app is tray_app.py (start it with lookup_tray.pyw). This module also has test commands:
 
     python lookup.py --selftest                          # translator check, no UI
+    python lookup.py --words words_unresolved.txt        # evaluate a word list
     python lookup.py --image shot.png --point 120,60     # whole pipeline on a file
 """
 from __future__ import annotations
 
 import argparse
+import logging
 import os
 import sys
-import logging
 import time
 
 import numpy as np
 
 import lookup_core as lc
 
-HERE = os.path.dirname(os.path.abspath(__file__))
+HERE = lc.app_dir()
 log = logging.getLogger('lookup_tray')
 
 FALLBACK_FONT = 'Tahoma'
@@ -51,10 +52,25 @@ def virtual_screen():
 def grab_crop(sct, cx, cy, w, h):
     """BGR crop of w x h physical px centred on (cx, cy), clamped to the virtual screen."""
     mon = sct.monitors[0]
+    w = min(int(w), mon['width'])
+    h = min(int(h), mon['height'])
     left = int(min(max(cx - w // 2, mon['left']), mon['left'] + mon['width'] - w))
     top = int(min(max(cy - h // 2, mon['top']), mon['top'] + mon['height'] - h))
     shot = sct.grab({'left': left, 'top': top, 'width': w, 'height': h})
     return np.array(shot)[:, :, :3].copy(), left, top
+
+
+def grab_rect(sct, left: int, top: int, width: int, height: int):
+    """BGR capture of an arbitrary screen rectangle clamped to the virtual screen."""
+    mon = sct.monitors[0]
+    x0 = max(mon['left'], int(left))
+    y0 = max(mon['top'], int(top))
+    x1 = min(mon['left'] + mon['width'], int(left + width))
+    y1 = min(mon['top'] + mon['height'], int(top + height))
+    if x1 <= x0 or y1 <= y0:
+        return None
+    shot = sct.grab({'left': x0, 'top': y0, 'width': x1 - x0, 'height': y1 - y0})
+    return np.array(shot)[:, :, :3].copy()
 
 
 class Card:
@@ -176,7 +192,7 @@ class Card:
                 if st.get('kind') == 'phrase':
                     w, h = self.render(tr, '', maxw=600)
                 else:
-                    parts2 = lc.mark_bold(ctx, tr.split(' | ')) if ctx and self.cfg['bold_in_context'] else None
+                    parts2 = lc.bold_parts(ctx, tr, st.get('aligned')) if ctx and self.cfg['bold_in_context'] else None
                     w, h = self.render(tr, ctx, bold1=self.cfg['bold_word'], parts2=parts2)
                 self.place(st['pos'][0], st['pos'][1], w, h)
                 self.root.deiconify()
@@ -189,16 +205,97 @@ class Card:
         self.root.mainloop()
 
 
+class RegionSelector:
+    """Fullscreen translucent overlay letting the user drag a screen rectangle for OCR translation.
+
+    Runs on the Tk main thread. Esc or right-click cancels; releasing LMB after dragging >= 12x12 px
+    hides the overlay, waits briefly for Windows to clear it, then calls on_selected(rect, end_pos).
+    """
+
+    def __init__(self, parent, on_selected, on_cancel):
+        import tkinter as tk
+        self.on_selected = on_selected
+        self.on_cancel = on_cancel
+        self.vx, self.vy, self.vw, self.vh = virtual_screen()
+        self.start = None
+        self.rect_id = None
+        self._closed = False
+
+        top = self.top = tk.Toplevel(parent)
+        top.overrideredirect(True)
+        top.attributes('-topmost', True)
+        top.attributes('-alpha', 0.28)
+        top.configure(bg='#111317')
+        top.geometry(f'{self.vw}x{self.vh}+{self.vx}+{self.vy}')
+
+        cv = self.cv = tk.Canvas(top, bg='#111317', highlightthickness=0, bd=0, cursor='crosshair')
+        cv.pack(fill='both', expand=True)
+        cv.bind('<ButtonPress-1>', self._press)
+        cv.bind('<B1-Motion>', self._drag)
+        cv.bind('<ButtonRelease-1>', self._release)
+        cv.bind('<ButtonPress-3>', self._cancel)
+        top.bind('<Escape>', self._cancel)
+        top.bind('<FocusOut>', lambda e: None)
+        top.update_idletasks()
+        top.lift()
+        top.focus_force()
+
+    def _press(self, ev):
+        self.start = (ev.x, ev.y)
+        if self.rect_id is not None:
+            self.cv.delete(self.rect_id)
+        self.rect_id = self.cv.create_rectangle(ev.x, ev.y, ev.x, ev.y,
+                                                outline='#40e070', width=2, fill='#40e070', stipple='gray25')
+
+    def _drag(self, ev):
+        if self.start and self.rect_id is not None:
+            self.cv.coords(self.rect_id, self.start[0], self.start[1], ev.x, ev.y)
+
+    def _release(self, ev):
+        if self._closed or not self.start:
+            return
+        x0, y0 = self.start
+        x1, y1 = ev.x, ev.y
+        left = self.vx + min(x0, x1)
+        top = self.vy + min(y0, y1)
+        w, h = abs(x1 - x0), abs(y1 - y0)
+        end_pos = (self.vx + x1, self.vy + y1)
+        self._closed = True
+        self.top.withdraw()
+        self.top.update()
+        parent = self.top.master
+        self.top.destroy()
+        if w < 12 or h < 12:
+            self.on_cancel()
+            return
+        # Give DWM a moment to remove the dim veil before mss grabs the pixels underneath
+        parent.after(45, lambda: self.on_selected((left, top, w, h), end_pos))
+
+    def _cancel(self, _ev=None):
+        if self._closed:
+            return
+        self._closed = True
+        self.top.destroy()
+        self.on_cancel()
+
+
+def _default_model_dir() -> str:
+    nllb = os.path.join(HERE, 'models', 'nllb-1.3b')
+    if os.path.exists(os.path.join(nllb, 'model.bin')):
+        return nllb
+    return os.path.join(HERE, 'models', 'quickmt-en-ru')
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument('--model-dir', default=os.path.join(HERE, 'models', 'quickmt-en-ru'))
+    ap.add_argument('--model-dir', default=_default_model_dir())
     ap.add_argument('--beam', type=int, default=2)
     ap.add_argument('--threads', type=int, default=4)
-    ap.add_argument('--device', choices=['cpu', 'cuda', 'auto'], default='cpu')
+    ap.add_argument('--device', choices=['cpu', 'cuda', 'auto'], default='auto')
     ap.add_argument('--no-context', action='store_true')
     ap.add_argument('--stub', action='store_true', help='fake translator')
     ap.add_argument('--selftest', action='store_true')
-    ap.add_argument('--words', default='', help='file with words (first column), prints 3 variants for each')
+    ap.add_argument('--words', default='', help='file with words (first column), prints variants for each')
     ap.add_argument('--variants', type=int, default=3)
     ap.add_argument('--list-fonts', action='store_true', help='print installed font names for settings.ini')
     ap.add_argument('--image', default='')
@@ -226,8 +323,11 @@ def main():
         return
 
     if args.selftest:
-        for s in ['Hello world', 'Please select a language to continue', 'negative', 'situation', 'specialized',
-                  'bank', 'understood', 'intended']:
+        for s in [
+            'Hello world',
+            'Please select a language to continue. Then click Finish.',
+            'negative', 'situation', 'specialized', 'bank', 'understood', 'intended',
+        ]:
             t = time.perf_counter()
             out = translate.word(s, 3) if ' ' not in s else [translate.line(s)]
             print(f"{s!r} -> {' | '.join(out)!r}  ({(time.perf_counter() - t) * 1000:.0f} ms)")
@@ -235,11 +335,16 @@ def main():
 
     if args.image:
         from PIL import Image
-        ocr = lc.Ocr()
+        ocr = lc.Ocr(threads=args.threads)
         img = np.array(Image.open(args.image).convert('RGB'))[:, :, ::-1].copy()
-        x, y = (float(v) for v in args.point.split(','))
-        ocr.pick(img, x, y)   # warm up
-        print(lc.lookup(ocr, translate, img, x, y, context=not args.no_context))
+        if args.point:
+            x, y = (float(v) for v in args.point.split(','))
+            ocr.pick(img, x, y)   # warm up
+            print(lc.lookup(ocr, translate, img, x, y, context=not args.no_context))
+        else:
+            txt = ocr.read_region(img)
+            print('OCR:', txt)
+            print('RU :', translate.line(txt) if txt else '')
         return
     ap.print_help()
 
