@@ -18,6 +18,20 @@
 - **Non-intrusive overlay**: Topmost, click-through, never steals focus, and hidden from screen capture via `WDA_EXCLUDEFROMCAPTURE` (Windows 10 2004+).
 - **Offline & private**: Runs locally on CTranslate2 + `tokenizers` (NLLB-200 distilled 1.3B int8 on CUDA/CPU with safe auto-fallback to CPU, or lightweight `quickmt-en-ru`) and RapidOCR. No telemetry, no cloud APIs, screen crops stay in memory only.
 
+### Performance & Resource Usage
+Measured on Windows 11 with **NVIDIA RTX 4090 (CUDA)**, **NLLB-200 distilled 1.3B (int8, `beam = 3`)**, and **RapidOCR (CPU, `threads = 4`)** across 100+ live lookups:
+
+| Metric | Value |
+| --- | --- |
+| Additional VRAM usage (CUDA, NLLB-1.3B int8) | **~2.3 GB** |
+| Startup / model load + warm-up | **~2.3 s** |
+| Screen grab (`560×150`) | **~5 ms** (median) |
+| Two-stage OCR (`Det` + single-line `Rec`, CPU) | **~62 ms** (median, 42–94 ms) |
+| Word + context translation + alignment (CUDA) | **~176 ms** (median; `0 ms` on cache hit) |
+| Total hover-to-card latency (after `dwell`) | **~240 ms** |
+| Multi-sentence clipboard phrase (300–710 chars) | **~390–540 ms** |
+| Full screen region capture (~710 chars, OCR + NMT) | **~1.4 s** (~680 ms OCR + ~730 ms translate) |
+
 ### Quick Start (Windows 10/11)
 
 ```bat
@@ -109,6 +123,20 @@ Standalone output: `proto\dist\Transcursor\Transcursor.exe` alongside `install_p
 - **Рамка по экрану**: горячая клавиша области (по умолчанию `Ctrl+Alt+R`, настраивается в меню трея или в `settings.ini`) либо пункт *«Перевести область»* открывают выделение прямоугольника для OCR и перевода текста на картинках, видео, играх и PDF — работает даже при выключенном непрерывном режиме.
 - **Ненавязчивая карточка**: поверх всех окон, не перехватывает фокус и клики, скрыта от захвата экрана через `WDA_EXCLUDEFROMCAPTURE` (Windows 10 2004+).
 - **Приватность и оффлайн**: всё работает локально на CTranslate2 + `tokenizers` (NLLB-200 distilled 1.3B int8 на CUDA/CPU с безопасным откатом на CPU либо лёгкая `quickmt-en-ru`) и RapidOCR. В сеть ничего не уходит, скриншоты живут только в памяти.
+
+### Производительность и потребление ресурсов
+Замеры на Windows 11 с **NVIDIA RTX 4090 (CUDA)**, моделью **NLLB-200 distilled 1.3B (int8, `beam = 3`)** и **RapidOCR (CPU, `threads = 4`)** по >100 живым срабатываниям из лога:
+
+| Показатель | Значение |
+| --- | --- |
+| Потребление видеопамяти (CUDA, NLLB-1.3B int8) | **+2.3 ГБ VRAM** |
+| Запуск и загрузка моделей с прогревом | **~2.3 с** |
+| Захват области экрана (`560×150`) | **~5 мс** (медиана) |
+| Двухступенчатый OCR (`Det` + `Rec` одной строки, CPU) | **~62 мс** (медиана, 42–94 мс) |
+| Перевод слова + строки контекста + выравнивание (CUDA) | **~176 мс** (медиана; `0 мс` из кэша) |
+| Полная задержка от срабатывания до карточки | **~240 мс** |
+| Многопредложная фраза из буфера (300–710 символов) | **~390–540 мс** |
+| Выделенная рамкой область (~710 символов, OCR + перевод) | **~1.4 с** (~680 мс OCR + ~730 мс перевод) |
 
 ### Быстрый старт (Windows 10/11)
 
