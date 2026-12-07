@@ -81,9 +81,18 @@ proto\packaging\build_exe.bat
 Standalone output: `proto\dist\Transcursor\Transcursor.exe` alongside `install_prerequisites.bat`. On any fresh Windows PC (no Python required), run `install_prerequisites.bat` to install Visual C++ Redistributable x64, download `models\nllb-1.3b`, optionally fetch NVIDIA CUDA cuBLAS 12 DLLs into `cuda\`, and verify the setup with `Transcursor.exe --check`.
 
 ### Model & Component Licenses
+- **Transcursor source code**: [MIT License](LICENSE)
 - **NLLB-200** (`OpenNMT/nllb-200-distilled-1.3B-ct2-int8`): CC-BY-NC-4.0 (non-commercial use)
 - **quickmt-en-ru** (optional fallback): CC BY 4.0
 - **RapidOCR**: Apache-2.0
+
+### Disclaimer
+- **Provided "As Is"**: This software is provided **"AS IS"**, without warranty of any kind, express or implied, including but not limited to merchantability, fitness for a particular purpose, accuracy, reliability, or uninterrupted operation.
+- **No Liability**: The author shall not be held liable for any direct, indirect, incidental, special, or consequential damages, data loss, system instability, or any decisions made based on the output of this software.
+- **OCR & Machine Translation Accuracy**: Optical character recognition and neural machine translation are inherently imperfect and may produce errors, omissions, or hallucinations. Do not rely on Transcursor for medical, legal, financial, or safety-critical purposes.
+- **System Hooks, Clipboard & Anti-Cheat / Antivirus**: Transcursor uses Windows global keyboard/mouse hooks, reads clipboard text when enabled, and captures local screen regions in memory. Antivirus/EDR solutions or game anti-cheat systems may flag or restrict global hooks or screen capture; use at your own risk (especially alongside online games with kernel-level anti-cheat).
+- **Third-Party Downloads & Licenses**: Models and runtime redistributables downloaded via `install_prerequisites.bat` or `pip` (HuggingFace, PyPI, Microsoft, NVIDIA) are third-party components governed by their respective licenses and terms. You are solely responsible for complying with those licenses (including the non-commercial CC-BY-NC-4.0 license of NLLB-200).
+- **Use at Your Own Risk**: Installing and running this software is entirely at your own discretion and risk.
 
 ---
 
@@ -137,9 +146,18 @@ proto\packaging\build_exe.bat
 Готовая сборка: `proto\dist\Transcursor\Transcursor.exe` вместе с `install_prerequisites.bat`. На чистом ПК с Windows (без Python) достаточно запустить `install_prerequisites.bat` — скрипт проверит и установит Visual C++ Redistributable x64, скачает модель `models\nllb-1.3b`, при наличии видеокарты NVIDIA предложит скачать DLL cuBLAS 12 в папку `cuda\` и выполнит проверку `Transcursor.exe --check`.
 
 ### Лицензии моделей и библиотек
-- **NLLB-200** (`OpenNMT/nllb-200-distilled-1.3B-ct2-int8`): CC-BY-NC-4.0 (некоммерческое использование)
+- **Исходный код Transcursor**: [MIT License](LICENSE)
+- **NLLB-200** (`OpenNMT/nllb-200-distilled-1.3B-ct2-int8`): CC-BY-NC-4.0 (только некоммерческое использование)
 - **quickmt-en-ru** (запасная модель): CC BY 4.0
 - **RapidOCR**: Apache-2.0
+
+### Отказ от ответственности
+- **Поставка «как есть» (AS IS)**: Программное обеспечение предоставляется **«КАК ЕСТЬ»**, без каких-либо явных или подразумеваемых гарантий, включая гарантии пригодности для конкретных целей, точности, надёжности и бесперебойной работы.
+- **Отсутствие ответственности**: Автор не несёт ответственности за любой прямой, косвенный, случайный или сопутствующий ущерб, потерю данных, сбои в работе системы или любые решения, принятые на основе результатов работы приложения.
+- **Точность OCR и машинного перевода**: Распознавание текста (OCR) и нейросетевой перевод могут содержать ошибки, искажения, пропуски или галлюцинации. Приложение не предназначено для использования в медицинских, юридических, финансовых или критически важных задачах.
+- **Глобальные хуки, буфер обмена, антивирусы и античиты**: Приложение использует глобальные перехватчики клавиатуры/мыши Windows, читает текст из буфера обмена (когда режим включён) и захватывает участки экрана в оперативной памяти. Антивирусное ПО или античиты в онлайн-играх могут реагировать на глобальные хуки и захват экрана — пользователь запускает приложение на свой страх и риск (в том числе при запущенных играх со строгим античитом).
+- **Сторонние модели и компоненты**: Модели и системные компоненты, загружаемые через `install_prerequisites.bat` или `pip` (HuggingFace, PyPI, Microsoft, NVIDIA), являются сторонними продуктами со своими лицензиями и условиями использования. Пользователь самостоятельно отвечает за соблюдение их лицензий (включая некоммерческую лицензию CC-BY-NC-4.0 для NLLB-200).
+- **Использование на собственный риск**: Установка, настройка и использование приложения осуществляются исключительно по усмотрению и на риск пользователя.
 
 ---
 
