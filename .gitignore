@@ -10,6 +10,11 @@ venv/
 proto/models/
 models/
 
+# Internal documentation (local only, never commit to git)
+*.md
+!README.md
+claude/
+
 # Runtime logs, local settings & backups
 proto/settings.ini
 *.log
