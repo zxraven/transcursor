@@ -27,8 +27,10 @@ class TestHotkeysAndIcon(unittest.TestCase):
             lambda c: events.append(('cap', c)),
             region_hotkey='ctrl+alt+r',
             on_region=lambda: events.append('region'),
+            reticle_hotkey='ctrl+alt+g',
+            on_reticle=lambda: events.append('reticle'),
         )
-        ctrl, alt, t, r = _k('ctrl_l'), _k('alt_l'), _k(vk=ord('T')), _k(vk=ord('R'))
+        ctrl, alt, t, r, g = _k('ctrl_l'), _k('alt_l'), _k(vk=ord('T')), _k(vk=ord('R')), _k(vk=ord('G'))
 
         # Toggle + auto-repeat ignored
         hk.press(ctrl)
@@ -36,12 +38,14 @@ class TestHotkeysAndIcon(unittest.TestCase):
         hk.press(t)
         hk.press(t)
         hk.release(t)
-        # Region hotkey
+        # Region & reticle hotkeys
         hk.press(r)
         hk.release(r)
+        hk.press(g)
+        hk.release(g)
         hk.release(alt)
         hk.release(ctrl)
-        self.assertEqual(events, ['toggle', 'region'])
+        self.assertEqual(events, ['toggle', 'region', 'reticle'])
 
         # Capture mode + Esc cancel
         hk.capturing = True

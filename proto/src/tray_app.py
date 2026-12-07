@@ -87,7 +87,8 @@ class Hotkeys:
     """Global key listener callbacks: fires named bindings or reports a combination while capturing."""
 
     def __init__(self, hotkey: str, on_toggle, on_capture,
-                 region_hotkey: str | None = None, on_region=None):
+                 region_hotkey: str | None = None, on_region=None,
+                 reticle_hotkey: str | None = None, on_reticle=None):
         self.mods, self.key = parse_hotkey(hotkey)
         self.bindings: dict[str, tuple[frozenset[str], str, object]] = {
             'hotkey': (self.mods, self.key, on_toggle),
@@ -95,6 +96,9 @@ class Hotkeys:
         if region_hotkey and on_region is not None:
             rm, rk = parse_hotkey(region_hotkey)
             self.bindings['region_hotkey'] = (rm, rk, on_region)
+        if reticle_hotkey and on_reticle is not None:
+            gm, gk = parse_hotkey(reticle_hotkey)
+            self.bindings['reticle_hotkey'] = (gm, gk, on_reticle)
         self.held: set[str] = set()
         self.down_keys: set[str] = set()
         self.capturing = False
@@ -315,6 +319,8 @@ class App:
             lambda combo: self.cmdq.put(('captured', combo)),
             region_hotkey=cfg.get('region_hotkey', DEFAULTS['region_hotkey']),
             on_region=lambda: self.cmdq.put(('region',)),
+            reticle_hotkey=cfg.get('reticle_hotkey', DEFAULTS['reticle_hotkey']),
+            on_reticle=lambda: self.cmdq.put(('toggle_reticle',)),
         )
         self._images = {}
         self.settings_mtime = st.mtime()
@@ -438,6 +444,8 @@ class App:
                     self.open_dialog(key_name)
                 elif cmd[0] == 'settings':
                     self.open_settings()
+                elif cmd[0] == 'toggle_reticle':
+                    self.toggle_reticle()
                 elif cmd[0] == 'region':
                     self.open_region_selector()
                 elif cmd[0] == 'captured':
@@ -583,6 +591,8 @@ class App:
             self.hotkeys.set(new['hotkey'], 'hotkey')
         if 'region_hotkey' in changed:
             self.hotkeys.set(new['region_hotkey'], 'region_hotkey')
+        if 'reticle_hotkey' in changed:
+            self.hotkeys.set(new['reticle_hotkey'], 'reticle_hotkey')
         if changed & st.STYLE_KEYS:
             self.card.apply_style()
             if self.reticle is not None:
@@ -591,6 +601,18 @@ class App:
             log.info('restart needed for: %s', ', '.join(sorted(changed & st.RESTART_KEYS)))
         log.info('settings reloaded: %s', ', '.join(sorted(changed)))
         self.refresh_tray()
+
+    def toggle_reticle(self):
+        new_val = not bool(self.cfg.get('reticle', True))
+        self.cfg['reticle'] = new_val
+        try:
+            st.save(self.cfg)
+            self.settings_mtime = st.mtime()
+        except OSError:
+            log.exception('cannot save settings.ini after reticle toggle')
+        if self.settings_dialog is not None and 'reticle' in self.settings_dialog.vars:
+            self.settings_dialog.vars['reticle'].set(new_val)
+        log.info('reticle %s', 'on' if new_val else 'off')
 
     def apply_new_settings(self, new: dict) -> set[str]:
         """Persist settings from the UI dialog and apply live changes immediately. Returns changed restart-only keys."""
@@ -602,6 +624,8 @@ class App:
             self.hotkeys.set(new['hotkey'], 'hotkey')
         if 'region_hotkey' in changed:
             self.hotkeys.set(new['region_hotkey'], 'region_hotkey')
+        if 'reticle_hotkey' in changed:
+            self.hotkeys.set(new['reticle_hotkey'], 'reticle_hotkey')
         if changed & st.STYLE_KEYS:
             if self.card is not None:
                 self.card.apply_style()

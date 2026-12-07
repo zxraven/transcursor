@@ -13,6 +13,7 @@ import lookup_core as lc
 LABELS = {
     'hotkey': 'Горячая клавиша (вкл/выкл)',
     'region_hotkey': 'Клавиша выделения области',
+    'reticle_hotkey': 'Клавиша вкл/выкл прицела',
     'variants': 'Вариантов перевода слова (1–5)',
     'context': 'Показывать вторую строку с контекстом',
     'clipboard': 'Переводить скопированный текст (Ctrl+C)',
@@ -52,8 +53,9 @@ def validate_form(raw_values: dict) -> tuple[dict | None, str]:
         except ValueError as e:
             label = LABELS.get(spec.key, spec.key)
             return None, f'{label}: {e}'
-    if out.get('hotkey') == out.get('region_hotkey'):
-        return None, 'Горячая клавиша режима и клавиша выделения области не могут совпадать'
+    hks = [out.get('hotkey'), out.get('region_hotkey'), out.get('reticle_hotkey')]
+    if len(set(hks)) < len(hks):
+        return None, 'Горячие клавиши разных функций не могут совпадать'
     return out, ''
 
 
@@ -148,7 +150,7 @@ class SettingsDialog:
                     self.vars[spec.key] = tk.StringVar(master=self.top, value=str(val))
             else:
                 self.vars[spec.key].set(bool(val) if spec.kind == 'bool' else str(val))
-        for hk_key in ('hotkey', 'region_hotkey'):
+        for hk_key in ('hotkey', 'region_hotkey', 'reticle_hotkey'):
             disp = self.display_hotkey(str(self.vars[hk_key].get()))
             if hk_key not in self.hotkey_labels:
                 self.hotkey_labels[hk_key] = tk.StringVar(master=self.top, value=disp)
@@ -160,7 +162,7 @@ class SettingsDialog:
         f.columnconfigure(1, weight=1)
         row = 0
 
-        for hk_key in ('hotkey', 'region_hotkey'):
+        for hk_key in ('hotkey', 'region_hotkey', 'reticle_hotkey'):
             ttk.Label(f, text=LABELS[hk_key] + ':').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
             box = ttk.Frame(f)
             box.grid(row=row, column=1, sticky='ew', pady=4)
