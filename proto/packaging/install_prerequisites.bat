@@ -35,7 +35,7 @@ if "!VC_OK!"=="1" (
         echo [ERROR] Failed to download vc_redist.x64.exe
         goto :fail
     )
-    echo       Installing Visual C++ Redistributable (x64)...
+    echo       Installing Visual C++ Redistributable ^(x64^)...
     start /wait "" "!VC_EXE!" /install /passive /norestart
     set "VC_RC=!ERRORLEVEL!"
     del /f /q "!VC_EXE!" >nul 2>&1
@@ -75,7 +75,11 @@ echo.
 :: ------------------------------------------------------------
 echo [3/4] Checking NVIDIA GPU / CUDA acceleration...
 set "HAS_NVIDIA=0"
-for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "if (Get-CimInstance Win32_VideoController | Where-Object { $_.Name -match 'NVIDIA' }) { '1' } else { '0' }"`) do set "HAS_NVIDIA=%%G"
+where nvidia-smi.exe >nul 2>&1 && set "HAS_NVIDIA=1"
+if "!HAS_NVIDIA!"=="0" if exist "%SystemRoot%\System32\nvidia-smi.exe" set "HAS_NVIDIA=1"
+if "!HAS_NVIDIA!"=="0" (
+    for /f "usebackq delims=" %%G in (`powershell -NoProfile -Command "try { if (Get-CimInstance Win32_VideoController -ErrorAction Stop | Where-Object { $_.Name -match 'NVIDIA' }) { '1' } else { '0' } } catch { '0' }" 2^>nul`) do set "HAS_NVIDIA=%%G"
+)
 
 if "!HAS_NVIDIA!"=="0" (
     echo       No NVIDIA GPU detected. CPU mode will be used automatically.
@@ -90,7 +94,7 @@ if "!HAS_NVIDIA!"=="0" (
             set "DO_CUDA=Y"
             if "!AUTO_YES!"=="0" (
                 echo       NVIDIA GPU detected!
-                set /p "DO_CUDA=      Download CUDA cuBLAS 12 DLLs (~350 MB) for fast GPU translation? [Y/n]: "
+                set /p "DO_CUDA=      Download CUDA cuBLAS 12 DLLs ^(~350 MB^) for fast GPU translation? [Y/n]: "
             )
             if /i "!DO_CUDA!"=="" set "DO_CUDA=Y"
             if /i "!DO_CUDA!"=="Y" (
@@ -118,17 +122,17 @@ if exist "%~dp0Transcursor.exe" (
     )
     if exist "%~dp0lookup_tray.log" (
         set "LOG_FILE=%~dp0lookup_tray.log"
-        for /f "usebackq delims=" %%L in (`powershell -NoProfile -Command "Get-Content -LiteralPath $env:LOG_FILE -Tail 1"`) do echo       %%L
+        for /f "usebackq delims=" %%L in (`powershell -NoProfile -Command "[Console]::OutputEncoding=[Text.UTF8Encoding]::new(); Get-Content -LiteralPath $env:LOG_FILE -Encoding UTF8 -Tail 1" 2^>nul`) do echo       %%L
     )
-    echo       OK: Transcursor.exe is ready!
+    echo       OK: Transcursor.exe is ready.
 ) else (
     echo       Transcursor.exe not found in this folder ^(model setup complete^).
 )
 
 echo.
 echo ============================================================
-echo   Done! Run Transcursor.exe to start the translator.
-echo   Готово! Запусти Transcursor.exe для старта переводчика.
+echo   Done. Run Transcursor.exe to start the translator.
+echo   Готово. Запусти Transcursor.exe для старта переводчика.
 echo ============================================================
 if "!AUTO_YES!"=="0" pause
 exit /b 0
