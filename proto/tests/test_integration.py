@@ -10,7 +10,11 @@ from PIL import Image, ImageDraw, ImageFont
 sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 import lookup_core as lc
 
-MODEL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'nllb-1.3b'))
+_CANDIDATES = [
+    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'nllb-1.3b')),
+    os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'dist', 'Transcursor', 'models', 'nllb-1.3b')),
+]
+MODEL_DIR = next((p for p in _CANDIDATES if os.path.exists(os.path.join(p, 'model.bin'))), _CANDIDATES[0])
 HAS_MODEL = os.path.exists(os.path.join(MODEL_DIR, 'model.bin'))
 
 

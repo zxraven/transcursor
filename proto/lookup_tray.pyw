@@ -28,6 +28,8 @@ except BaseException:
             f.write(msg)
     except Exception:
         pass
+    if '--check' in sys.argv:
+        raise SystemExit(1)
     try:   # no console under pythonw / windowed exe: show the error in a window instead of failing silently
         import tkinter
         from tkinter import messagebox

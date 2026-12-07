@@ -280,10 +280,16 @@ class RegionSelector:
 
 
 def _default_model_dir() -> str:
-    nllb = os.path.join(HERE, 'models', 'nllb-1.3b')
-    if os.path.exists(os.path.join(nllb, 'model.bin')):
-        return nllb
-    return os.path.join(HERE, 'models', 'quickmt-en-ru')
+    for rel in (
+        os.path.join('models', 'nllb-1.3b'),
+        os.path.join('dist', 'Transcursor', 'models', 'nllb-1.3b'),
+        os.path.join('models', 'quickmt-en-ru'),
+        os.path.join('dist', 'Transcursor', 'models', 'quickmt-en-ru'),
+    ):
+        cand = os.path.join(HERE, rel)
+        if os.path.exists(os.path.join(cand, 'model.bin')):
+            return cand
+    return os.path.join(HERE, 'models', 'nllb-1.3b')
 
 
 def main():

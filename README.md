@@ -53,9 +53,10 @@ proto/
 │   ├── lookup.py             # Overlay Card, RegionSelector, screen capture, CLI tools
 │   └── app_settings.py       # settings.ini schema, validation, live reload & migration
 ├── packaging/
-│   ├── Transcursor.spec      # PyInstaller onedir spec (excludes torch/transformers)
-│   ├── build_exe.bat         # Build script -> proto/dist/Transcursor/Transcursor.exe
-│   └── transcursor.ico       # Windows app icon
+│   ├── Transcursor.spec          # PyInstaller onedir spec (excludes torch/transformers)
+│   ├── build_exe.bat             # Build script -> proto/dist/Transcursor/Transcursor.exe
+│   ├── install_prerequisites.bat # Standalone dist installer (VC++ Redist, NLLB model, optional CUDA)
+│   └── transcursor.ico           # Windows app icon
 └── tests/
     ├── test_settings.py      # Config & migration tests
     ├── test_core.py          # OCR helpers, filters, sentence split & alignment unit tests
@@ -75,7 +76,7 @@ pip install pyinstaller
 proto\packaging\build_exe.bat
 ```
 
-Standalone output: `proto\dist\Transcursor\Transcursor.exe` (place `models\nllb-1.3b` next to it; optionally set `TRANSCURSOR_BUNDLE_CUDA=1` before running `build_exe.bat` to bundle cuBLAS DLLs). Verify a build with `Transcursor.exe --check`.
+Standalone output: `proto\dist\Transcursor\Transcursor.exe` alongside `install_prerequisites.bat`. On any fresh Windows PC (no Python required), run `install_prerequisites.bat` to install Visual C++ Redistributable x64, download `models\nllb-1.3b`, optionally fetch NVIDIA CUDA cuBLAS 12 DLLs into `cuda\`, and verify the setup with `Transcursor.exe --check`.
 
 ### Model & Component Licenses
 - **NLLB-200** (`OpenNMT/nllb-200-distilled-1.3B-ct2-int8`): CC-BY-NC-4.0 (non-commercial use)
@@ -131,7 +132,7 @@ pip install pyinstaller
 proto\packaging\build_exe.bat
 ```
 
-Готовая сборка: `proto\dist\Transcursor\Transcursor.exe` (положите рядом папку `models\nllb-1.3b`; чтобы вшить DLL cuBLAS, задайте `set TRANSCURSOR_BUNDLE_CUDA=1` перед запуском `build_exe.bat`). Самопроверка сборки: `Transcursor.exe --check`.
+Готовая сборка: `proto\dist\Transcursor\Transcursor.exe` вместе с `install_prerequisites.bat`. На чистом ПК с Windows (без Python) достаточно запустить `install_prerequisites.bat` — скрипт проверит и установит Visual C++ Redistributable x64, скачает модель `models\nllb-1.3b`, при наличии видеокарты NVIDIA предложит скачать DLL cuBLAS 12 в папку `cuda\` и выполнит проверку `Transcursor.exe --check`.
 
 ### Лицензии моделей и библиотек
 - **NLLB-200** (`OpenNMT/nllb-200-distilled-1.3B-ct2-int8`): CC-BY-NC-4.0 (некоммерческое использование)
