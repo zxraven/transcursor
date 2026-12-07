@@ -52,7 +52,7 @@ pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
 Click **«Настройки…»** in the tray menu to edit every setting in a tabbed window (with live card preview, color pickers, font selector, hotkey capture, and model folder browser). All settings are stored in `settings.ini` next to the app (or `Transcursor.exe`) and hot-reloaded within 1 second (except `beam`, `threads`, `device`, `model_dir` which require a restart).
 
 - `[general]`: `hotkey` (default `ctrl+alt+t`), `region_hotkey` (default `ctrl+alt+r`), `reticle_hotkey` (default `ctrl+alt+g`), `variants` (`1`–`5`), `context`, `clipboard`, `clip_min_words`, `clip_max_chars` (`1200`).
-- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`, `reticle`, `reticle_opacity`, `reticle_color`. List installed fonts: `python proto/src/lookup.py --list-fonts`.
+- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `card_max_width`, `phrase_max_width`, `bold_word`, `bold_in_context`, `reticle`, `reticle_width`, `reticle_height`, `reticle_thickness`, `reticle_opacity`, `reticle_color`. List installed fonts: `python proto/src/lookup.py --list-fonts`.
 - `[advanced]`: `dwell`, `region_w`, `region_h`, `beam`, `threads`, `device` (`auto`/`cuda`/`cpu`), `model_dir`, `phrase_close_px`, `verbose`.
 
 ### Project Structure
@@ -159,7 +159,7 @@ pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
 Все параметры доступны через пункт **«Настройки…»** в меню трея (вкладки «Основные», «Внешний вид» с живым предпросмотром карточки, выбором цвета и шрифта, «Дополнительно» с выбором папки модели). Файл `settings.ini` создаётся автоматически рядом с приложением (или `Transcursor.exe`), ручные правки подхватываются за секунду, кроме `beam`, `threads`, `device`, `model_dir` (нужен перезапуск).
 
 - `[general]`: `hotkey` (по умолчанию `ctrl+alt+t`), `region_hotkey` (по умолчанию `ctrl+alt+r`), `reticle_hotkey` (по умолчанию `ctrl+alt+g`), `variants` (`1`–`5`), `context`, `clipboard`, `clip_min_words`, `clip_max_chars` (`1200`).
-- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`, `reticle`, `reticle_opacity`, `reticle_color`. Список установленных шрифтов: `python proto/src/lookup.py --list-fonts`.
+- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `card_max_width`, `phrase_max_width`, `bold_word`, `bold_in_context`, `reticle`, `reticle_width`, `reticle_height`, `reticle_thickness`, `reticle_opacity`, `reticle_color`. Список установленных шрифтов: `python proto/src/lookup.py --list-fonts`.
 - `[advanced]`: `dwell`, `region_w`, `region_h`, `beam`, `threads`, `device` (`auto`/`cuda`/`cpu`), `model_dir`, `phrase_close_px`, `verbose`.
 
 ### Тесты и сборка `.exe`

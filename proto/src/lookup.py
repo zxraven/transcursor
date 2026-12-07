@@ -210,12 +210,13 @@ class Card:
             if st['seq'] != self.shown_seq:
                 self.shown_seq = st['seq']
                 if st.get('kind') == 'phrase':
-                    w, h = self.render(st['tr'], '', maxw=600)
+                    w, h = self.render(st['tr'], '', maxw=int(self.cfg.get('phrase_max_width', 600)))
                 else:
                     tr = st['tr'].lower()
                     ctx = st['ctx']
                     parts2 = lc.bold_parts(ctx, tr, st.get('aligned')) if ctx and self.cfg['bold_in_context'] else None
-                    w, h = self.render(tr, ctx, bold1=self.cfg['bold_word'], parts2=parts2)
+                    w, h = self.render(tr, ctx, bold1=self.cfg['bold_word'], parts2=parts2,
+                                       maxw=int(self.cfg.get('card_max_width', 460)))
                 self.place(st['pos'][0], st['pos'][1], w, h)
                 self.root.deiconify()
         else:
@@ -281,28 +282,30 @@ class Reticle:
         ctypes.windll.user32.SetLayeredWindowAttributes(self.hwnd, self._KEY_BGR, alpha, 0x1 | 0x2)
 
     def apply_style(self):
-        """Redraw the four 5x5 px corner brackets using current region_w, region_h, color, and opacity."""
+        """Redraw the four corner brackets using current region_w/h, reticle width/height/thickness, color, opacity."""
         vx, vy, vw, vh = virtual_screen()
         w = min(int(self.cfg.get('region_w', 560)), vw)
         h = min(int(self.cfg.get('region_h', 150)), vh)
         color = self.cfg.get('reticle_color', '#a0a6ad')
-        arm = self.ARM
+        rw = max(2, min(int(self.cfg.get('reticle_width', self.ARM)), w // 2))
+        rh = max(2, min(int(self.cfg.get('reticle_height', self.ARM)), h // 2))
+        t = max(1, min(int(self.cfg.get('reticle_thickness', 1)), rw, rh))
         self.size = (w, h)
         self.cv.config(width=w, height=h)
         self.cv.delete('all')
-        # Four 5x5 px corner brackets (horizontal + vertical 1px lines meeting at each corner pixel)
-        # Top-left: (0,0)-(4,0) and (0,0)-(0,4)
-        self.cv.create_line(0, 0, arm, 0, fill=color, width=1)
-        self.cv.create_line(0, 0, 0, arm, fill=color, width=1)
-        # Top-right
-        self.cv.create_line(w - arm, 0, w, 0, fill=color, width=1)
-        self.cv.create_line(w - 1, 0, w - 1, arm, fill=color, width=1)
-        # Bottom-left
-        self.cv.create_line(0, h - 1, arm, h - 1, fill=color, width=1)
-        self.cv.create_line(0, h - arm, 0, h, fill=color, width=1)
-        # Bottom-right
-        self.cv.create_line(w - arm, h - 1, w, h - 1, fill=color, width=1)
-        self.cv.create_line(w - 1, h - arm, w - 1, h, fill=color, width=1)
+        # Pixel-exact filled rectangles flush inside [0..w, 0..h] for all four corners
+        rects = (
+            # Top-left
+            (0, 0, rw, t), (0, 0, t, rh),
+            # Top-right
+            (w - rw, 0, w, t), (w - t, 0, w, rh),
+            # Bottom-left
+            (0, h - t, rw, h), (0, h - rh, t, h),
+            # Bottom-right
+            (w - rw, h - t, w, h), (w - t, h - rh, w, h),
+        )
+        for x0, y0, x1, y1 in rects:
+            self.cv.create_rectangle(x0, y0, x1, y1, fill=color, width=0)
         self._apply_layered_alpha()
         self.last_origin = None
 

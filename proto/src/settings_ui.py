@@ -25,9 +25,14 @@ LABELS = {
     'text_color': 'Цвет текста',
     'padding_x': 'Горизонтальный отступ (px)',
     'padding_y': 'Вертикальный отступ (px)',
+    'card_max_width': 'Макс. ширина карточки слова (px)',
+    'phrase_max_width': 'Макс. ширина карточки фразы (px)',
     'bold_word': 'Полужирный перевод слова (строка 1)',
     'bold_in_context': 'Полужирное выделение слова в контексте (строка 2)',
-    'reticle': 'Показывать прицел области захвата (уголки 5×5 px)',
+    'reticle': 'Показывать прицел области захвата (уголки)',
+    'reticle_width': 'Длина уголков прицела (px)',
+    'reticle_height': 'Высота уголков прицела (px)',
+    'reticle_thickness': 'Толщина линий прицела (px)',
     'reticle_opacity': 'Непрозрачность прицела (%)',
     'reticle_color': 'Цвет прицела',
     'dwell': 'Задержка наведения курсора (сек)',
@@ -228,12 +233,20 @@ class SettingsDialog:
             ttk.Button(box, text='Выбрать…', command=lambda k=ckey: self._pick_color(k)).pack(side='left')
             row += 1
 
-        ttk.Label(f, text=LABELS['padding_x'] + ':').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
-        ttk.Spinbox(f, from_=0, to=40, width=8, textvariable=self.vars['padding_x']).grid(row=row, column=1, sticky='w', pady=4)
+        ttk.Label(f, text='Отступы X / Y (px):').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
+        pbox = ttk.Frame(f)
+        pbox.grid(row=row, column=1, sticky='w', pady=4)
+        ttk.Spinbox(pbox, from_=0, to=40, width=6, textvariable=self.vars['padding_x']).pack(side='left')
+        ttk.Label(pbox, text=' / ').pack(side='left')
+        ttk.Spinbox(pbox, from_=0, to=40, width=6, textvariable=self.vars['padding_y']).pack(side='left')
         row += 1
 
-        ttk.Label(f, text=LABELS['padding_y'] + ':').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
-        ttk.Spinbox(f, from_=0, to=40, width=8, textvariable=self.vars['padding_y']).grid(row=row, column=1, sticky='w', pady=4)
+        ttk.Label(f, text='Макс. ширина карточки (слово / фраза, px):').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
+        wbox = ttk.Frame(f)
+        wbox.grid(row=row, column=1, sticky='w', pady=4)
+        ttk.Spinbox(wbox, from_=180, to=1400, increment=20, width=6, textvariable=self.vars['card_max_width']).pack(side='left')
+        ttk.Label(wbox, text=' / ').pack(side='left')
+        ttk.Spinbox(wbox, from_=220, to=1600, increment=20, width=6, textvariable=self.vars['phrase_max_width']).pack(side='left')
         row += 1
 
         ttk.Checkbutton(f, text=LABELS['bold_word'], variable=self.vars['bold_word']).grid(
@@ -249,6 +262,16 @@ class SettingsDialog:
 
         ttk.Checkbutton(f, text=LABELS['reticle'], variable=self.vars['reticle']).grid(
             row=row, column=0, columnspan=2, sticky='w', pady=3)
+        row += 1
+
+        ttk.Label(f, text='Уголки (длина / высота / толщина, px):').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
+        rsbox = ttk.Frame(f)
+        rsbox.grid(row=row, column=1, sticky='w', pady=4)
+        ttk.Spinbox(rsbox, from_=2, to=60, width=5, textvariable=self.vars['reticle_width']).pack(side='left')
+        ttk.Label(rsbox, text=' × ').pack(side='left')
+        ttk.Spinbox(rsbox, from_=2, to=60, width=5, textvariable=self.vars['reticle_height']).pack(side='left')
+        ttk.Label(rsbox, text='  толщ. ').pack(side='left')
+        ttk.Spinbox(rsbox, from_=1, to=10, width=4, textvariable=self.vars['reticle_thickness']).pack(side='left')
         row += 1
 
         ttk.Label(f, text=LABELS['reticle_opacity'] + ':').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
@@ -411,18 +434,28 @@ class SettingsDialog:
         cv.create_text(x0 + px + w2_pre, y2, text=p_hit, font=f_bold if bold2 else f_reg, fill=fg, anchor='nw')
         cv.create_text(x0 + px + w2_pre + w2_hit, y2, text=p_end, font=f_reg, fill=fg, anchor='nw')
 
-        # Show 5x5 px reticle corner sample around the preview area when enabled
+        # Show reticle corner sample around the preview area when enabled
         if bool(self.vars['reticle'].get()):
-            rx0, ry0, rx1, ry1 = 4, 3, max(x1 + 8, 250), max(y1 + 5, 58)
-            arm = 5
-            cv.create_line(rx0, ry0, rx0 + arm, ry0, fill=rc, width=1)
-            cv.create_line(rx0, ry0, rx0, ry0 + arm, fill=rc, width=1)
-            cv.create_line(rx1 - arm, ry0, rx1, ry0, fill=rc, width=1)
-            cv.create_line(rx1, ry0, rx1, ry0 + arm, fill=rc, width=1)
-            cv.create_line(rx0, ry1, rx0 + arm, ry1, fill=rc, width=1)
-            cv.create_line(rx0, ry1 - arm, rx0, ry1, fill=rc, width=1)
-            cv.create_line(rx1 - arm, ry1, rx1, ry1, fill=rc, width=1)
-            cv.create_line(rx1, ry1 - arm, rx1, ry1, fill=rc, width=1)
+            try:
+                rw = max(2, min(40, int(self.vars['reticle_width'].get())))
+            except Exception:
+                rw = 5
+            try:
+                rh = max(2, min(28, int(self.vars['reticle_height'].get())))
+            except Exception:
+                rh = 5
+            try:
+                rt = max(1, min(8, int(self.vars['reticle_thickness'].get())))
+            except Exception:
+                rt = 1
+            rx0, ry0, rx1, ry1 = 4, 3, max(x1 + 8, 260), max(y1 + 5, 58)
+            for bx0, by0, bx1, by1 in (
+                (rx0, ry0, rx0 + rw, ry0 + rt), (rx0, ry0, rx0 + rt, ry0 + rh),
+                (rx1 - rw, ry0, rx1, ry0 + rt), (rx1 - rt, ry0, rx1, ry0 + rh),
+                (rx0, ry1 - rt, rx0 + rw, ry1), (rx0, ry1 - rh, rx0 + rt, ry1),
+                (rx1 - rw, ry1 - rt, rx1, ry1), (rx1 - rt, ry1 - rh, rx1, ry1),
+            ):
+                cv.create_rectangle(bx0, by0, bx1, by1, fill=rc, width=0)
 
     # -- hotkey capture inside dialog
     def _start_capture(self, key_name: str):
