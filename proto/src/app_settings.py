@@ -60,6 +60,12 @@ SPEC = [
       'Перевод слова в первой строке карточки полужирным (yes или no).'),
     S('appearance', 'bold_in_context', True, 'bool', None, None,
       'Во второй строке выделять полужирным перевод этого слова, остальной текст обычный (yes или no).'),
+    S('appearance', 'reticle', True, 'bool', None, None,
+      'Показывать едва заметный прицел (4 уголка 5×5 px) по границам области захвата вокруг курсора (yes или no).'),
+    S('appearance', 'reticle_opacity', 35, 'int', 5, 100,
+      'Прозрачность уголков прицела в процентах (5-100, меньше — менее заметно).'),
+    S('appearance', 'reticle_color', '#a0a6ad', 'color', None, None,
+      'Цвет уголков прицела, #RRGGBB.'),
     S('advanced', 'dwell', 0.12, 'float', 0.0, 5.0,
       'Сколько секунд курсор должен постоять на месте перед новым переводом.'),
     S('advanced', 'region_w', 560, 'int', 120, 2000,
@@ -83,7 +89,11 @@ SPEC = [
 SECTION_TITLES = {'general': 'general', 'appearance': 'appearance', 'advanced': 'advanced'}
 DEFAULTS = {s.key: s.default for s in SPEC}
 RESTART_KEYS = {'beam', 'threads', 'device', 'model_dir'}
-STYLE_KEYS = {'font', 'font_size', 'background', 'text_color', 'padding_x', 'padding_y', 'bold_word', 'bold_in_context'}
+STYLE_KEYS = {
+    'font', 'font_size', 'background', 'text_color', 'padding_x', 'padding_y',
+    'bold_word', 'bold_in_context', 'reticle', 'reticle_opacity', 'reticle_color',
+    'region_w', 'region_h',
+}
 
 HEADER = (
     '# Настройки переводчика в трее. Обычный текстовый файл, его можно править вручную.\n'

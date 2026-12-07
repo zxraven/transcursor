@@ -15,6 +15,7 @@
 - **Fast two-stage OCR**: RapidOCR (`Det` first, then `Rec` only on the 1–2 lines near the cursor, ~55 ms on CPU), with crop-edge partial word trimming to avoid translation hallucinations.
 - **Clipboard phrase translation (`Ctrl+C`)**: Translates copied English sentences and multi-sentence paragraphs (automatically split and batch-translated so nothing is truncated). Built-in privacy and noise filters reject password manager clipboard markers, URLs, file paths, hashes/keys, code snippets, numbers, and non-English text.
 - **Screen region capture**: Press the region hotkey (default `Ctrl+Alt+R`, configurable in tray menu or `settings.ini`) or click *«Перевести область»* in the tray menu to drag a rectangle over images, videos, games, or PDFs — works even when continuous mode is off.
+- **Subtle capture reticle**: Optional faint `5×5 px` corner brackets (`reticle`, `reticle_opacity`, `reticle_color`) following the cursor to show the exact `region_w × region_h` OCR capture area — fully click-through and invisible to OCR (`WDA_EXCLUDEFROMCAPTURE`).
 - **Non-intrusive overlay**: Topmost, click-through, never steals focus, and hidden from screen capture via `WDA_EXCLUDEFROMCAPTURE` (Windows 10 2004+).
 - **Offline & private**: Runs locally on CTranslate2 + `tokenizers` (NLLB-200 distilled 1.3B int8 on CUDA/CPU with safe auto-fallback to CPU, or lightweight `quickmt-en-ru`) and RapidOCR. No telemetry, no cloud APIs, screen crops stay in memory only.
 
@@ -51,7 +52,7 @@ pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
 Click **«Настройки…»** in the tray menu to edit every setting in a tabbed window (with live card preview, color pickers, font selector, hotkey capture, and model folder browser). All settings are stored in `settings.ini` next to the app (or `Transcursor.exe`) and hot-reloaded within 1 second (except `beam`, `threads`, `device`, `model_dir` which require a restart).
 
 - `[general]`: `hotkey` (default `ctrl+alt+t`), `region_hotkey` (default `ctrl+alt+r`), `variants` (`1`–`5`), `context`, `clipboard`, `clip_min_words`, `clip_max_chars` (`1200`).
-- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`. List installed fonts: `python proto/src/lookup.py --list-fonts`.
+- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`, `reticle`, `reticle_opacity`, `reticle_color`. List installed fonts: `python proto/src/lookup.py --list-fonts`.
 - `[advanced]`: `dwell`, `region_w`, `region_h`, `beam`, `threads`, `device` (`auto`/`cuda`/`cpu`), `model_dir`, `phrase_close_px`, `verbose`.
 
 ### Project Structure
@@ -121,6 +122,7 @@ Standalone output: `proto\dist\Transcursor\Transcursor.exe` alongside `install_p
 - **Быстрый двухступенчатый OCR**: RapidOCR сначала ищет строки (`Det`), а распознаёт (`Rec`) только 1–2 строки рядом с курсором (~55 мс на CPU); обрезанные слова по краям кропа отбрасываются, чтобы модель не галлюцинировала.
 - **Перевод фраз из буфера (`Ctrl+C`)**: переводит скопированный английский текст целиком, включая многопредложные абзацы (разбиение на предложения + батчевый перевод). Фильтры отсекают приватные данные менеджеров паролей, ссылки, пути, e-mail, ключи/хеши, код, числа и не-английский текст.
 - **Рамка по экрану**: горячая клавиша области (по умолчанию `Ctrl+Alt+R`, настраивается в меню трея или в `settings.ini`) либо пункт *«Перевести область»* открывают выделение прямоугольника для OCR и перевода текста на картинках, видео, играх и PDF — работает даже при выключенном непрерывном режиме.
+- **Прицел области захвата**: опциональные едва заметные уголки `5×5 px` по краям области OCR вокруг курсора (`reticle`, `reticle_opacity`, `reticle_color`) — полностью прозрачны для кликов и не попадают в захват экрана (`WDA_EXCLUDEFROMCAPTURE`).
 - **Ненавязчивая карточка**: поверх всех окон, не перехватывает фокус и клики, скрыта от захвата экрана через `WDA_EXCLUDEFROMCAPTURE` (Windows 10 2004+).
 - **Приватность и оффлайн**: всё работает локально на CTranslate2 + `tokenizers` (NLLB-200 distilled 1.3B int8 на CUDA/CPU с безопасным откатом на CPU либо лёгкая `quickmt-en-ru`) и RapidOCR. В сеть ничего не уходит, скриншоты живут только в памяти.
 
@@ -157,7 +159,7 @@ pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
 Все параметры доступны через пункт **«Настройки…»** в меню трея (вкладки «Основные», «Внешний вид» с живым предпросмотром карточки, выбором цвета и шрифта, «Дополнительно» с выбором папки модели). Файл `settings.ini` создаётся автоматически рядом с приложением (или `Transcursor.exe`), ручные правки подхватываются за секунду, кроме `beam`, `threads`, `device`, `model_dir` (нужен перезапуск).
 
 - `[general]`: `hotkey` (по умолчанию `ctrl+alt+t`), `region_hotkey` (по умолчанию `ctrl+alt+r`), `variants` (`1`–`5`), `context`, `clipboard`, `clip_min_words`, `clip_max_chars` (`1200`).
-- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`. Список установленных шрифтов: `python proto/src/lookup.py --list-fonts`.
+- `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`, `reticle`, `reticle_opacity`, `reticle_color`. Список установленных шрифтов: `python proto/src/lookup.py --list-fonts`.
 - `[advanced]`: `dwell`, `region_w`, `region_h`, `beam`, `threads`, `device` (`auto`/`cuda`/`cpu`), `model_dir`, `phrase_close_px`, `verbose`.
 
 ### Тесты и сборка `.exe`
@@ -189,4 +191,4 @@ proto\packaging\build_exe.bat
 
 ---
 
-Подробная спецификация и журнал архитектурных решений: [claude/STATE.md](claude/STATE.md).
+Подробная спецификация и техническое состояние проекта (для разработчиков и любых AI-ассистентов): [PROJECT_STATE.md](PROJECT_STATE.md) и [AGENTS.md](AGENTS.md).

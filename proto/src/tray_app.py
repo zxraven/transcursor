@@ -303,6 +303,7 @@ class App:
         self.translate = None
         self.icon = None
         self.card = None
+        self.reticle = None
         self.dialog = None
         self.dialog_key = 'hotkey'
         self.settings_dialog = None
@@ -584,6 +585,8 @@ class App:
             self.hotkeys.set(new['region_hotkey'], 'region_hotkey')
         if changed & st.STYLE_KEYS:
             self.card.apply_style()
+            if self.reticle is not None:
+                self.reticle.apply_style()
         if changed & st.RESTART_KEYS:
             log.info('restart needed for: %s', ', '.join(sorted(changed & st.RESTART_KEYS)))
         log.info('settings reloaded: %s', ', '.join(sorted(changed)))
@@ -599,8 +602,11 @@ class App:
             self.hotkeys.set(new['hotkey'], 'hotkey')
         if 'region_hotkey' in changed:
             self.hotkeys.set(new['region_hotkey'], 'region_hotkey')
-        if changed & st.STYLE_KEYS and self.card is not None:
-            self.card.apply_style()
+        if changed & st.STYLE_KEYS:
+            if self.card is not None:
+                self.card.apply_style()
+            if self.reticle is not None:
+                self.reticle.apply_style()
         if changed:
             log.info('settings saved via UI: %s', ', '.join(sorted(changed)))
         self.refresh_tray()
@@ -694,10 +700,19 @@ class App:
         self.close_dialog()
         self.refresh_tray()
 
+    def _reticle_active(self) -> bool:
+        return (
+            self.ready.is_set()
+            and self.mode.is_set()
+            and not self.busy_overlay.is_set()
+            and self.phrase_pos() is None
+        )
+
     # -- run
     def run(self):
         from pynput import keyboard
         self.card = lk.Card(self.state, self.lock, self.dpi, self.cfg)
+        self.reticle = lk.Reticle(self.card.root, self.cfg, self._reticle_active)
         try:
             from PIL import ImageTk
             self._tk_icon = ImageTk.PhotoImage(make_icon('on'), master=self.card.root)

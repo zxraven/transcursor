@@ -49,14 +49,35 @@ def virtual_screen():
     return 0, 0, 1920, 1080
 
 
+def cursor_pos() -> tuple[int, int] | None:
+    """Fast Win32 cursor position in physical screen coordinates."""
+    if sys.platform != 'win32':
+        return None
+    import ctypes
+
+    class _POINT(ctypes.Structure):
+        _fields_ = [('x', ctypes.c_long), ('y', ctypes.c_long)]
+
+    pt = _POINT()
+    if ctypes.windll.user32.GetCursorPos(ctypes.byref(pt)):
+        return int(pt.x), int(pt.y)
+    return None
+
+
+def crop_origin(cx: int, cy: int, w: int, h: int, vx: int, vy: int, vw: int, vh: int) -> tuple[int, int, int, int]:
+    """Return clamped (left, top, width, height) of the w x h capture box centred on (cx, cy)."""
+    cw = min(int(w), vw)
+    ch = min(int(h), vh)
+    left = int(min(max(cx - cw // 2, vx), vx + vw - cw))
+    top = int(min(max(cy - ch // 2, vy), vy + vh - ch))
+    return left, top, cw, ch
+
+
 def grab_crop(sct, cx, cy, w, h):
     """BGR crop of w x h physical px centred on (cx, cy), clamped to the virtual screen."""
     mon = sct.monitors[0]
-    w = min(int(w), mon['width'])
-    h = min(int(h), mon['height'])
-    left = int(min(max(cx - w // 2, mon['left']), mon['left'] + mon['width'] - w))
-    top = int(min(max(cy - h // 2, mon['top']), mon['top'] + mon['height'] - h))
-    shot = sct.grab({'left': left, 'top': top, 'width': w, 'height': h})
+    left, top, cw, ch = crop_origin(cx, cy, w, h, mon['left'], mon['top'], mon['width'], mon['height'])
+    shot = sct.grab({'left': left, 'top': top, 'width': cw, 'height': ch})
     return np.array(shot)[:, :, :3].copy(), left, top
 
 
@@ -204,6 +225,126 @@ class Card:
 
     def run(self):
         self.root.mainloop()
+
+
+class Reticle:
+    """Subtle cursor-following overlay drawing four 5x5 px corner brackets around the OCR capture area.
+
+    Transparent interior (LWA_COLORKEY), faint corners (LWA_ALPHA), click-through, topmost, no focus,
+    and excluded from screen capture (WDA_EXCLUDEFROMCAPTURE) so OCR never reads it. Tk main thread only.
+    """
+
+    _KEY_HEX = '#010203'
+    _KEY_BGR = 0x00030201    # COLORREF (BGR) matching #010203
+    ARM = 5                  # 5x5 px corner brackets
+
+    def __init__(self, parent, cfg: dict, is_active_fn, get_pos_fn=cursor_pos):
+        import tkinter as tk
+        self.cfg = cfg
+        self.is_active = is_active_fn
+        self.get_pos = get_pos_fn
+        self.hwnd = 0
+        self.visible = False
+        self.last_origin: tuple[int, int] | None = None
+        self.size = (0, 0)
+
+        top = self.top = tk.Toplevel(parent)
+        top.overrideredirect(True)
+        top.attributes('-topmost', True)
+        top.configure(bg=self._KEY_HEX)
+        self.cv = tk.Canvas(top, bg=self._KEY_HEX, highlightthickness=0, bd=0)
+        self.cv.pack()
+        top.update_idletasks()
+        self.affinity_ok = self._setup_window()
+        self.apply_style()
+        top.withdraw()
+        parent.after(30, self.tick)
+
+    def _setup_window(self) -> bool:
+        if sys.platform != 'win32':
+            return False
+        import ctypes
+        u = ctypes.windll.user32
+        hwnd = self.hwnd = u.GetParent(self.top.winfo_id()) or self.top.winfo_id()
+        style = u.GetWindowLongW(hwnd, -20)
+        # layered | transparent (click-through) | toolwindow (no taskbar) | noactivate
+        u.SetWindowLongW(hwnd, -20, style | 0x00080000 | 0x00000020 | 0x00000080 | 0x08000000)
+        return bool(u.SetWindowDisplayAffinity(hwnd, 0x00000011))
+
+    def _apply_layered_alpha(self):
+        if sys.platform != 'win32' or not self.hwnd:
+            return
+        import ctypes
+        pct = max(5, min(100, int(self.cfg.get('reticle_opacity', 35))))
+        alpha = max(12, min(255, round(255 * pct / 100)))
+        # LWA_COLORKEY (0x1) | LWA_ALPHA (0x2): interior fully transparent, corner brackets drawn at `alpha`
+        ctypes.windll.user32.SetLayeredWindowAttributes(self.hwnd, self._KEY_BGR, alpha, 0x1 | 0x2)
+
+    def apply_style(self):
+        """Redraw the four 5x5 px corner brackets using current region_w, region_h, color, and opacity."""
+        vx, vy, vw, vh = virtual_screen()
+        w = min(int(self.cfg.get('region_w', 560)), vw)
+        h = min(int(self.cfg.get('region_h', 150)), vh)
+        color = self.cfg.get('reticle_color', '#a0a6ad')
+        arm = self.ARM
+        self.size = (w, h)
+        self.cv.config(width=w, height=h)
+        self.cv.delete('all')
+        # Four 5x5 px corner brackets (horizontal + vertical 1px lines meeting at each corner pixel)
+        # Top-left: (0,0)-(4,0) and (0,0)-(0,4)
+        self.cv.create_line(0, 0, arm, 0, fill=color, width=1)
+        self.cv.create_line(0, 0, 0, arm, fill=color, width=1)
+        # Top-right
+        self.cv.create_line(w - arm, 0, w, 0, fill=color, width=1)
+        self.cv.create_line(w - 1, 0, w - 1, arm, fill=color, width=1)
+        # Bottom-left
+        self.cv.create_line(0, h - 1, arm, h - 1, fill=color, width=1)
+        self.cv.create_line(0, h - arm, 0, h, fill=color, width=1)
+        # Bottom-right
+        self.cv.create_line(w - arm, h - 1, w, h - 1, fill=color, width=1)
+        self.cv.create_line(w - 1, h - arm, w - 1, h, fill=color, width=1)
+        self._apply_layered_alpha()
+        self.last_origin = None
+
+    def _move(self, left: int, top: int, w: int, h: int):
+        if sys.platform == 'win32' and self.hwnd:
+            import ctypes
+            # SWP_NOZORDER (0x04) | SWP_NOACTIVATE (0x10)
+            ctypes.windll.user32.SetWindowPos(self.hwnd, 0, left, top, w, h, 0x0004 | 0x0010)
+        else:
+            self.top.geometry(f'{w}x{h}+{left}+{top}')
+
+    def tick(self):
+        try:
+            if not self.top.winfo_exists():
+                return
+        except Exception:
+            return
+        want = bool(self.cfg.get('reticle', True)) and self.affinity_ok and self.is_active()
+        if want:
+            pos = self.get_pos()
+            if pos is not None:
+                vx, vy, vw, vh = virtual_screen()
+                left, top, w, h = crop_origin(pos[0], pos[1], self.cfg['region_w'], self.cfg['region_h'],
+                                              vx, vy, vw, vh)
+                if (w, h) != self.size:
+                    self.apply_style()
+                if not self.visible:
+                    self.top.geometry(f'{w}x{h}+{left}+{top}')
+                    self.top.deiconify()
+                    self._apply_layered_alpha()
+                    self.visible = True
+                    self.last_origin = (left, top)
+                elif self.last_origin != (left, top):
+                    self._move(left, top, w, h)
+                    self.last_origin = (left, top)
+            self.top.after(20, self.tick)
+        else:
+            if self.visible:
+                self.top.withdraw()
+                self.visible = False
+                self.last_origin = None
+            self.top.after(100, self.tick)
 
 
 class RegionSelector:

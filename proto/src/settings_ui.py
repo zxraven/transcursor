@@ -26,6 +26,9 @@ LABELS = {
     'padding_y': 'Вертикальный отступ (px)',
     'bold_word': 'Полужирный перевод слова (строка 1)',
     'bold_in_context': 'Полужирное выделение слова в контексте (строка 2)',
+    'reticle': 'Показывать прицел области захвата (уголки 5×5 px)',
+    'reticle_opacity': 'Непрозрачность прицела (%)',
+    'reticle_color': 'Цвет прицела',
     'dwell': 'Задержка наведения курсора (сек)',
     'phrase_close_px': 'Закрытие карточки фразы при сдвиге мыши (px)',
     'region_w': 'Ширина области OCR вокруг курсора (px)',
@@ -239,6 +242,28 @@ class SettingsDialog:
             row=row, column=0, columnspan=2, sticky='w', pady=3)
         row += 1
 
+        ttk.Separator(f, orient='horizontal').grid(row=row, column=0, columnspan=2, sticky='ew', pady=6)
+        row += 1
+
+        ttk.Checkbutton(f, text=LABELS['reticle'], variable=self.vars['reticle']).grid(
+            row=row, column=0, columnspan=2, sticky='w', pady=3)
+        row += 1
+
+        ttk.Label(f, text=LABELS['reticle_opacity'] + ':').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
+        ttk.Spinbox(f, from_=5, to=100, increment=5, width=8, textvariable=self.vars['reticle_opacity']).grid(
+            row=row, column=1, sticky='w', pady=4)
+        row += 1
+
+        ttk.Label(f, text=LABELS['reticle_color'] + ':').grid(row=row, column=0, sticky='w', pady=4, padx=(0, 12))
+        rbox = ttk.Frame(f)
+        rbox.grid(row=row, column=1, sticky='w', pady=4)
+        rsw = tk.Label(rbox, width=3, relief='solid', bd=1, bg=self._safe_color(self.vars['reticle_color'].get(), '#a0a6ad'))
+        rsw.pack(side='left')
+        self.swatches['reticle_color'] = rsw
+        ttk.Entry(rbox, textvariable=self.vars['reticle_color'], width=10).pack(side='left', padx=(6, 6))
+        ttk.Button(rbox, text='Выбрать…', command=lambda: self._pick_color('reticle_color')).pack(side='left')
+        row += 1
+
         # Live card preview
         lf = ttk.LabelFrame(f, text='Предпросмотр карточки', padding=8)
         lf.grid(row=row, column=0, columnspan=2, sticky='ew', pady=(8, 0))
@@ -328,10 +353,13 @@ class SettingsDialog:
             return
         bg = self._safe_color(self.vars['background'].get(), st.DEFAULTS['background'])
         fg = self._safe_color(self.vars['text_color'].get(), st.DEFAULTS['text_color'])
+        rc = self._safe_color(self.vars['reticle_color'].get(), st.DEFAULTS['reticle_color'])
         if 'background' in self.swatches:
             self.swatches['background'].configure(bg=bg)
         if 'text_color' in self.swatches:
             self.swatches['text_color'].configure(bg=fg)
+        if 'reticle_color' in self.swatches:
+            self.swatches['reticle_color'].configure(bg=rc)
 
         fam = self.vars['font'].get().strip() or 'Tahoma'
         try:
@@ -380,6 +408,19 @@ class SettingsDialog:
         cv.create_text(x0 + px, y2, text=p_pre, font=f_reg, fill=fg, anchor='nw')
         cv.create_text(x0 + px + w2_pre, y2, text=p_hit, font=f_bold if bold2 else f_reg, fill=fg, anchor='nw')
         cv.create_text(x0 + px + w2_pre + w2_hit, y2, text=p_end, font=f_reg, fill=fg, anchor='nw')
+
+        # Show 5x5 px reticle corner sample around the preview area when enabled
+        if bool(self.vars['reticle'].get()):
+            rx0, ry0, rx1, ry1 = 4, 3, max(x1 + 8, 250), max(y1 + 5, 58)
+            arm = 5
+            cv.create_line(rx0, ry0, rx0 + arm, ry0, fill=rc, width=1)
+            cv.create_line(rx0, ry0, rx0, ry0 + arm, fill=rc, width=1)
+            cv.create_line(rx1 - arm, ry0, rx1, ry0, fill=rc, width=1)
+            cv.create_line(rx1, ry0, rx1, ry0 + arm, fill=rc, width=1)
+            cv.create_line(rx0, ry1, rx0 + arm, ry1, fill=rc, width=1)
+            cv.create_line(rx0, ry1 - arm, rx0, ry1, fill=rc, width=1)
+            cv.create_line(rx1 - arm, ry1, rx1, ry1, fill=rc, width=1)
+            cv.create_line(rx1, ry1 - arm, rx1, ry1, fill=rc, width=1)
 
     # -- hotkey capture inside dialog
     def _start_capture(self, key_name: str):

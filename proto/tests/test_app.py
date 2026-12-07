@@ -138,6 +138,10 @@ class TestWorkerAndRaceHandling(unittest.TestCase):
 
 class TestGrabHelpers(unittest.TestCase):
     def test_grab_crop_and_rect_clamping(self):
+        self.assertEqual(lk.crop_origin(10, 10, 200, 100, 0, 0, 800, 600), (0, 0, 200, 100))
+        self.assertEqual(lk.crop_origin(790, 590, 200, 100, 0, 0, 800, 600), (600, 500, 200, 100))
+        self.assertEqual(lk.crop_origin(400, 300, 200, 100, 0, 0, 800, 600), (300, 250, 200, 100))
+
         class FakeSct:
             monitors = [{'left': 0, 'top': 0, 'width': 800, 'height': 600}]
 
@@ -153,6 +157,21 @@ class TestGrabHelpers(unittest.TestCase):
         reg = lk.grab_rect(sct, 750, 550, 200, 200)
         self.assertEqual(reg.shape, (50, 50, 3))
         self.assertIsNone(lk.grab_rect(sct, 900, 900, 50, 50))
+
+    def test_reticle_active_predicate(self):
+        app = ta.App(dict(st.DEFAULTS), 1.0)
+        self.assertFalse(app._reticle_active())
+        app.ready.set()
+        self.assertFalse(app._reticle_active())
+        app.mode.set()
+        self.assertTrue(app._reticle_active())
+        app.busy_overlay.set()
+        self.assertFalse(app._reticle_active())
+        app.busy_overlay.clear()
+        app.show(app.next_seq(), 'фраза', '', (10, 10), kind='phrase')
+        self.assertFalse(app._reticle_active())
+        app.hide()
+        self.assertTrue(app._reticle_active())
 
 
 class TestSettingsUIValidation(unittest.TestCase):
