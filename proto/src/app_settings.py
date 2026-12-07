@@ -17,7 +17,7 @@ from collections import namedtuple
 def _base_dir() -> str:
     if getattr(sys, 'frozen', False):
         return os.path.dirname(os.path.abspath(sys.executable))
-    return os.path.dirname(os.path.abspath(__file__))
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 HERE = _base_dir()
@@ -45,7 +45,7 @@ SPEC = [
     S('general', 'clip_max_chars', 1200, 'int', 20, 5000,
       'Фильтр буфера: длиннее этого текст не переводится. Не переводятся также русский текст, ссылки, пути, код и данные из менеджеров паролей.'),
     S('appearance', 'font', 'Tahoma', 'str', None, None,
-      'Шрифт карточки. Список установленных шрифтов: python lookup.py --list-fonts'),
+      'Шрифт карточки. Список установленных шрифтов: python src/lookup.py --list-fonts'),
     S('appearance', 'font_size', 12, 'int', 6, 48,
       'Размер шрифта в пунктах.'),
     S('appearance', 'background', '#3b3e43', 'color', None, None,

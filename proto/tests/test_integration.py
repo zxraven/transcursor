@@ -7,7 +7,7 @@ import unittest
 import numpy as np
 from PIL import Image, ImageDraw, ImageFont
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 import lookup_core as lc
 
 MODEL_DIR = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'models', 'nllb-1.3b'))

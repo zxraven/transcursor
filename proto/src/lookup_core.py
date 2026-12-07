@@ -23,10 +23,10 @@ _LATIN = lambda c: c.isalpha() and ord(c) < 0x250
 
 
 def app_dir() -> str:
-    """Directory where user files (settings.ini, models/, logs) live: next to the exe when frozen, else this file."""
+    """Directory where user files (settings.ini, models/, logs) live: next to the exe when frozen, else proto/."""
     if getattr(sys, 'frozen', False):
         return os.path.dirname(os.path.abspath(sys.executable))
-    return os.path.dirname(os.path.abspath(__file__))
+    return os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
 def add_cuda_dll_dirs():

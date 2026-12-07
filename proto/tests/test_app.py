@@ -6,7 +6,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..', 'src')))
 import app_settings as st
 import lookup as lk
 import lookup_core as lc

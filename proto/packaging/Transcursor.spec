@@ -37,8 +37,8 @@ if os.environ.get('TRANSCURSOR_BUNDLE_CUDA') == '1':
             binaries.append((dll, 'cuda'))
 
 a = Analysis(
-    ['lookup_tray.pyw'],
-    pathex=['.'],
+    ['../lookup_tray.pyw'],
+    pathex=['../src'],
     binaries=binaries,
     datas=datas,
     hiddenimports=hiddenimports,

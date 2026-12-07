@@ -10,7 +10,8 @@ venv/
 proto/models/
 models/
 
-# Runtime logs & backups
+# Runtime logs, local settings & backups
+proto/settings.ini
 *.log
 *.log.*
 *.bak

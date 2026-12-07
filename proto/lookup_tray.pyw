@@ -11,8 +11,10 @@ def _app_dir():
 
 
 HERE = _app_dir()
-if not getattr(sys, 'frozen', False) and HERE not in sys.path:
-    sys.path.insert(0, HERE)
+if not getattr(sys, 'frozen', False):
+    src_dir = os.path.join(HERE, 'src')
+    if src_dir not in sys.path:
+        sys.path.insert(0, src_dir)
 
 try:
     import tray_app
