@@ -9,7 +9,7 @@
 **Transcursor** is a 100% local Windows system-tray translator (`en -> ru`) that translates words under your mouse cursor, copied clipboard phrases, and selected screen regions without switching windows or sending anything over the network.
 
 ### Features
-- **Word under cursor**: Hover over any English word while active (green tray dot) to get a compact borderless overlay card showing:
+- **Word under cursor**: Hover over any English word while active (tray dot: yellow = loading models, gray = off, green = on, red = load error) to get a compact borderless overlay card showing:
   - Line 1: word translation (1–5 variants separated by ` | `)
   - Line 2: full OCR line translation for context, with the hovered word's translation highlighted in **bold** (fast stem matching with ~15 ms `score_batch` occlusion alignment fallback when context chooses a different Russian word)
 - **Fast two-stage OCR**: RapidOCR (`Det` first, then `Rec` only on the 1–2 lines near the cursor, ~55 ms on CPU), with crop-edge partial word trimming to avoid translation hallucinations.
@@ -90,7 +90,7 @@ Standalone output: `proto\dist\Transcursor\Transcursor.exe` alongside `install_p
 **Transcursor** — полностью локальный Windows-переводчик (`en -> ru`) в системном трее: переводит слова под курсором, скопированные фразы и выделенные рамкой области экрана без переключения окон и без отправки данных в сеть.
 
 ### Возможности
-- **Слово под курсором**: когда режим включён (зелёная точка в трее), достаточно навести курсор на английское слово — рядом появится компактная карточка без рамок:
+- **Слово под курсором**: когда режим включён (значок в трее: жёлтая точка = загрузка моделей, серая = выключен, зелёная = включён, красная = ошибка загрузки), достаточно навести курсор на английское слово — рядом появится компактная карточка без рамок:
   - Строка 1: перевод слова (1–5 вариантов через ` | `)
   - Строка 2: перевод всей строки OCR для контекста, где перевод слова под курсором выделен **полужирным** (быстрый поиск по основе + fallback на occlusion-выравнивание через `score_batch` за ~15 мс, если в контексте модель выбрала другое русское слово)
 - **Быстрый двухступенчатый OCR**: RapidOCR сначала ищет строки (`Det`), а распознаёт (`Rec`) только 1–2 строки рядом с курсором (~55 мс на CPU); обрезанные слова по краям кропа отбрасываются, чтобы модель не галлюцинировала.

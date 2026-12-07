@@ -142,15 +142,25 @@ class Hotkeys:
 
 # ------------------------------------------------------------------ tray icon
 
-def make_icon(on: bool):
-    """A dot: green when continuous mode is on, gray when off. Dark ring so it shows on any taskbar."""
+_ICON_COLORS = {
+    'off': (140, 146, 153, 255),      # gray: ready, continuous mode off
+    'on': (46, 204, 85, 255),         # green: ready, continuous mode on
+    'loading': (240, 196, 25, 255),   # yellow: loading OCR / NMT models
+    'error': (224, 68, 68, 255),      # red: model loading failed
+}
+
+
+def make_icon(state: bool | str):
+    """A dot: yellow while loading, gray when off, green when on, red on load error."""
     from PIL import Image, ImageDraw
+    key = ('on' if state else 'off') if isinstance(state, bool) else state
+    color = _ICON_COLORS.get(key, _ICON_COLORS['off'])
     S = 256
     im = Image.new('RGBA', (S, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(im)
     d.ellipse((22, 22, S - 22, S - 22), fill=(236, 238, 240, 255))      # light outer ring
     d.ellipse((38, 38, S - 38, S - 38), fill=(24, 27, 31, 255))         # dark ring
-    d.ellipse((56, 56, S - 56, S - 56), fill=(46, 204, 85, 255) if on else (140, 146, 153, 255))
+    d.ellipse((56, 56, S - 56, S - 56), fill=color)
     return im.resize((64, 64), Image.LANCZOS)
 
 
@@ -285,6 +295,7 @@ class App:
         self.mode = threading.Event()
         self.stop = threading.Event()
         self.ready = threading.Event()
+        self.load_error = False
         self.busy_overlay = threading.Event()
         self.cmdq: queue.Queue = queue.Queue()
         self.ocr = None
@@ -350,7 +361,16 @@ class App:
         log.info('continuous mode %s', 'on' if self.mode.is_set() else 'off')
         self.refresh_tray()
 
+    def _icon_state(self) -> str:
+        if self.load_error:
+            return 'error'
+        if not self.ready.is_set():
+            return 'loading'
+        return 'on' if self.mode.is_set() else 'off'
+
     def _tooltip(self):
+        if self.load_error:
+            return 'Перевод: ошибка загрузки моделей'
         if not self.ready.is_set():
             return 'Перевод: загрузка моделей…'
         return 'Перевод: ' + ('включён' if self.mode.is_set() else 'выключен') + f" ({display_hotkey(self.cfg['hotkey'])})"
@@ -358,11 +378,11 @@ class App:
     def refresh_tray(self):
         if not self.icon:
             return
-        on = self.mode.is_set()
-        if on not in self._images:
-            self._images[on] = make_icon(on)
+        state = self._icon_state()
+        if state not in self._images:
+            self._images[state] = make_icon(state)
         try:
-            self.icon.icon = self._images[on]
+            self.icon.icon = self._images[state]
             self.icon.title = self._tooltip()
             self.icon.update_menu()
         except Exception:
@@ -380,8 +400,9 @@ class App:
                              lambda icon, item: self.cmdq.put(('hotkey', 'region_hotkey'))),
             pystray.MenuItem('Выход', lambda icon, item: self.cmdq.put(('quit',))),
         )
-        self._images[False] = make_icon(False)
-        self.icon = pystray.Icon('lookup_tray', self._images[False], self._tooltip(), menu)
+        init_state = self._icon_state()
+        self._images[init_state] = make_icon(init_state)
+        self.icon = pystray.Icon('lookup_tray', self._images[init_state], self._tooltip(), menu)
 
     # -- models load in the background so the icon appears at once
     def load_models(self):
@@ -399,6 +420,8 @@ class App:
             self.refresh_tray()
         except Exception as e:
             log.exception('model loading failed')
+            self.load_error = True
+            self.refresh_tray()
             self.cmdq.put(('error', f'Не удалось загрузить модели:\n{e}'))
 
     # -- Tk main thread

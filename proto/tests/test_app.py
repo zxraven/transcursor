@@ -49,13 +49,34 @@ class TestHotkeysAndIcon(unittest.TestCase):
         hk.press(r)
         self.assertEqual(events[-2:], [('cap', None), ('cap', (frozenset({'ctrl'}), 'r'))])
 
-    def test_make_icon_colors(self):
+    def test_make_icon_colors_and_states(self):
         off = ta.make_icon(False)
         on = ta.make_icon(True)
+        loading = ta.make_icon('loading')
+        err = ta.make_icon('error')
         c_off = off.getpixel((32, 32))
         c_on = on.getpixel((32, 32))
+        c_load = loading.getpixel((32, 32))
+        c_err = err.getpixel((32, 32))
         self.assertGreater(c_on[1], c_on[0] + 100)       # green
         self.assertLess(abs(c_off[0] - c_off[1]), 20)    # gray
+        self.assertGreater(c_load[0], 200)               # yellow: high R & G, low B
+        self.assertGreater(c_load[1], 160)
+        self.assertLess(c_load[2], 60)
+        self.assertGreater(c_err[0], c_err[1] + 100)     # red
+
+        app = ta.App(dict(st.DEFAULTS), 1.0)
+        self.assertEqual(app._icon_state(), 'loading')
+        self.assertIn('загрузка', app._tooltip())
+        app.mode.set()
+        self.assertEqual(app._icon_state(), 'loading')   # stays yellow until models are ready
+        app.ready.set()
+        self.assertEqual(app._icon_state(), 'on')        # transitions to green once ready
+        app.mode.clear()
+        self.assertEqual(app._icon_state(), 'off')
+        app.load_error = True
+        self.assertEqual(app._icon_state(), 'error')
+        self.assertIn('ошибка', app._tooltip())
 
     def test_normalize_phrase(self):
         self.assertEqual(ta.normalize_phrase('  hello   world \r\n\r\n second  line  '), 'hello world\nsecond line')

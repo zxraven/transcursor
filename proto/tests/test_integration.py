@@ -47,6 +47,7 @@ class TestIntegrationRealModels(unittest.TestCase):
             'euphemistic rebranding, and the normalization of institutional',
             'expedients that would once have provoked widespread opprobrium.',
         ])
+        self.ocr.pick(bgr, 120, 78)   # warm up Rec session too
         t0 = time.perf_counter()
         hit = self.ocr.pick(bgr, 120, 78)
         ms = (time.perf_counter() - t0) * 1000
