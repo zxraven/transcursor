@@ -10,6 +10,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), '..',
 import app_settings as st
 import lookup as lk
 import lookup_core as lc
+import settings_ui as sui
 import tray_app as ta
 
 
@@ -152,6 +153,28 @@ class TestGrabHelpers(unittest.TestCase):
         reg = lk.grab_rect(sct, 750, 550, 200, 200)
         self.assertEqual(reg.shape, (50, 50, 3))
         self.assertIsNone(lk.grab_rect(sct, 900, 900, 50, 50))
+
+
+class TestSettingsUIValidation(unittest.TestCase):
+    def test_all_spec_keys_have_labels_and_validate(self):
+        for spec in st.SPEC:
+            self.assertIn(spec.key, sui.LABELS, msg=f'missing Russian label for {spec.key}')
+        cfg, err = sui.validate_form(dict(st.DEFAULTS))
+        self.assertEqual(err, '')
+        self.assertEqual(cfg, st.DEFAULTS)
+
+    def test_rejects_duplicate_hotkeys_and_bad_color(self):
+        vals = dict(st.DEFAULTS)
+        vals['region_hotkey'] = vals['hotkey']
+        cfg, err = sui.validate_form(vals)
+        self.assertIsNone(cfg)
+        self.assertIn('совпадать', err)
+
+        vals2 = dict(st.DEFAULTS)
+        vals2['background'] = 'not-a-color'
+        cfg2, err2 = sui.validate_form(vals2)
+        self.assertIsNone(cfg2)
+        self.assertIn('Цвет фона', err2)
 
 
 if __name__ == '__main__':

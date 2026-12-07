@@ -188,10 +188,11 @@ class Card:
         if st.get('visible'):
             if st['seq'] != self.shown_seq:
                 self.shown_seq = st['seq']
-                tr, ctx = st['tr'].lower(), st['ctx'].lower()
                 if st.get('kind') == 'phrase':
-                    w, h = self.render(tr, '', maxw=600)
+                    w, h = self.render(st['tr'], '', maxw=600)
                 else:
+                    tr = st['tr'].lower()
+                    ctx = st['ctx']
                     parts2 = lc.bold_parts(ctx, tr, st.get('aligned')) if ctx and self.cfg['bold_in_context'] else None
                     w, h = self.render(tr, ctx, bold1=self.cfg['bold_word'], parts2=parts2)
                 self.place(st['pos'][0], st['pos'][1], w, h)

@@ -33,8 +33,8 @@ For NVIDIA GPU acceleration (`device = auto` or `cuda` in `settings.ini`):
 pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
 ```
 
-### Configuration (`proto/settings.ini`)
-Created automatically with comments on first launch next to the app (or next to `Transcursor.exe`). Edits are hot-reloaded within 1 second (except `beam`, `threads`, `device`, `model_dir` which require a restart).
+### Configuration (GUI & `proto/settings.ini`)
+Click **«Настройки…»** in the tray menu to edit every setting in a tabbed window (with live card preview, color pickers, font selector, hotkey capture, and model folder browser). All settings are stored in `settings.ini` next to the app (or `Transcursor.exe`) and hot-reloaded within 1 second (except `beam`, `threads`, `device`, `model_dir` which require a restart).
 
 - `[general]`: `hotkey` (default `ctrl+alt+t`), `region_hotkey` (default `ctrl+alt+r`), `variants` (`1`–`5`), `context`, `clipboard`, `clip_min_words`, `clip_max_chars` (`1200`).
 - `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`. List installed fonts: `python proto/src/lookup.py --list-fonts`.
@@ -49,11 +49,13 @@ proto/
 ├── requirements.txt          # Python dependencies
 ├── src/
 │   ├── tray_app.py           # Tray icon, hotkeys, worker loop, clipboard & region flow
+│   ├── settings_ui.py        # Tabbed Settings UI (all settings.ini options + live card preview)
 │   ├── lookup_core.py        # RapidOCR two-stage engine, NLLB/quickmt translators, alignment
 │   ├── lookup.py             # Overlay Card, RegionSelector, screen capture, CLI tools
 │   └── app_settings.py       # settings.ini schema, validation, live reload & migration
 ├── packaging/
 │   ├── Transcursor.spec          # PyInstaller onedir spec (excludes torch/transformers)
+│   ├── version_info.py           # Windows PE Version Info (tray name "Transcursor")
 │   ├── build_exe.bat             # Build script -> proto/dist/Transcursor/Transcursor.exe
 │   ├── install_prerequisites.bat # Standalone dist installer (VC++ Redist, NLLB model, optional CUDA)
 │   └── transcursor.ico           # Windows app icon
@@ -114,8 +116,8 @@ start_tray.bat
 pip install nvidia-cublas-cu12 nvidia-cudnn-cu12
 ```
 
-### Настройки (`proto/settings.ini`)
-Файл с комментариями создаётся автоматически при первом запуске рядом с приложением (или рядом с `Transcursor.exe`). Правки подхватываются за секунду, кроме `beam`, `threads`, `device`, `model_dir` (нужен перезапуск).
+### Настройки (окно «Настройки…» и `proto/settings.ini`)
+Все параметры доступны через пункт **«Настройки…»** в меню трея (вкладки «Основные», «Внешний вид» с живым предпросмотром карточки, выбором цвета и шрифта, «Дополнительно» с выбором папки модели). Файл `settings.ini` создаётся автоматически рядом с приложением (или `Transcursor.exe`), ручные правки подхватываются за секунду, кроме `beam`, `threads`, `device`, `model_dir` (нужен перезапуск).
 
 - `[general]`: `hotkey` (по умолчанию `ctrl+alt+t`), `region_hotkey` (по умолчанию `ctrl+alt+r`), `variants` (`1`–`5`), `context`, `clipboard`, `clip_min_words`, `clip_max_chars` (`1200`).
 - `[appearance]`: `font`, `font_size`, `background`, `text_color`, `padding_x`, `padding_y`, `bold_word`, `bold_in_context`. Список установленных шрифтов: `python proto/src/lookup.py --list-fonts`.

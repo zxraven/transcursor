@@ -19,6 +19,7 @@ from logging.handlers import RotatingFileHandler
 import app_settings as st
 import lookup as lk
 import lookup_core as lc
+import settings_ui as sui
 
 HERE = lc.app_dir()
 LOG_PATH = os.path.join(HERE, 'lookup_tray.log')
@@ -304,6 +305,7 @@ class App:
         self.card = None
         self.dialog = None
         self.dialog_key = 'hotkey'
+        self.settings_dialog = None
         self.selector = None
         self.status_label = None
         self.hotkeys = Hotkeys(
@@ -394,15 +396,13 @@ class App:
         menu = pystray.Menu(
             pystray.MenuItem(lambda item: f"Перевести область ({display_hotkey(self.cfg['region_hotkey'])})",
                              lambda icon, item: self.cmdq.put(('region',))),
-            pystray.MenuItem(lambda item: f"Горячая клавиша: {display_hotkey(self.cfg['hotkey'])}…",
-                             lambda icon, item: self.cmdq.put(('hotkey', 'hotkey'))),
-            pystray.MenuItem(lambda item: f"Клавиша области: {display_hotkey(self.cfg['region_hotkey'])}…",
-                             lambda icon, item: self.cmdq.put(('hotkey', 'region_hotkey'))),
+            pystray.MenuItem('Настройки…', lambda icon, item: self.cmdq.put(('settings',))),
+            pystray.Menu.SEPARATOR,
             pystray.MenuItem('Выход', lambda icon, item: self.cmdq.put(('quit',))),
         )
         init_state = self._icon_state()
         self._images[init_state] = make_icon(init_state)
-        self.icon = pystray.Icon('lookup_tray', self._images[init_state], self._tooltip(), menu)
+        self.icon = pystray.Icon('Transcursor', self._images[init_state], self._tooltip(), menu)
 
     # -- models load in the background so the icon appears at once
     def load_models(self):
@@ -435,6 +435,8 @@ class App:
                 if cmd[0] == 'hotkey':
                     key_name = cmd[1] if len(cmd) > 1 else 'hotkey'
                     self.open_dialog(key_name)
+                elif cmd[0] == 'settings':
+                    self.open_settings()
                 elif cmd[0] == 'region':
                     self.open_region_selector()
                 elif cmd[0] == 'captured':
@@ -459,7 +461,7 @@ class App:
 
     # -- screen region selector ("рамка по экрану")
     def open_region_selector(self):
-        if not self.ready.is_set() or self.selector is not None or self.dialog is not None:
+        if not self.ready.is_set() or self.selector is not None or self.dialog is not None or self.settings_dialog is not None:
             return
         self.busy_overlay.set()
         self.hide()
@@ -587,6 +589,40 @@ class App:
         log.info('settings reloaded: %s', ', '.join(sorted(changed)))
         self.refresh_tray()
 
+    def apply_new_settings(self, new: dict) -> set[str]:
+        """Persist settings from the UI dialog and apply live changes immediately. Returns changed restart-only keys."""
+        changed = {k for k in new if new[k] != self.cfg.get(k)}
+        self.cfg.update(new)
+        st.save(self.cfg)
+        self.settings_mtime = st.mtime()
+        if 'hotkey' in changed:
+            self.hotkeys.set(new['hotkey'], 'hotkey')
+        if 'region_hotkey' in changed:
+            self.hotkeys.set(new['region_hotkey'], 'region_hotkey')
+        if changed & st.STYLE_KEYS and self.card is not None:
+            self.card.apply_style()
+        if changed:
+            log.info('settings saved via UI: %s', ', '.join(sorted(changed)))
+        self.refresh_tray()
+        return changed & st.RESTART_KEYS
+
+    def open_settings(self):
+        if self.settings_dialog is not None:
+            self.settings_dialog.top.lift()
+            self.settings_dialog.top.focus_force()
+            return
+        self.settings_dialog = sui.SettingsDialog(
+            self.card.root,
+            self,
+            display_hotkey,
+            format_hotkey,
+            valid_hotkey,
+            on_close=self._on_settings_closed,
+        )
+
+    def _on_settings_closed(self):
+        self.settings_dialog = None
+
     def show_error(self, text):
         from tkinter import messagebox
         messagebox.showerror('Перевод слова', text, parent=self.card.root)
@@ -632,6 +668,9 @@ class App:
             self.dialog = None
 
     def on_captured(self, combo):
+        if self.settings_dialog is not None:
+            self.settings_dialog.on_captured(combo)
+            return
         if self.dialog is None:
             return
         if combo is None:
@@ -659,6 +698,12 @@ class App:
     def run(self):
         from pynput import keyboard
         self.card = lk.Card(self.state, self.lock, self.dpi, self.cfg)
+        try:
+            from PIL import ImageTk
+            self._tk_icon = ImageTk.PhotoImage(make_icon('on'), master=self.card.root)
+            self.card.root.iconphoto(True, self._tk_icon)
+        except Exception:
+            pass
         self.build_tray()
         self.icon.run_detached()
         kl = keyboard.Listener(on_press=self.hotkeys.press, on_release=self.hotkeys.release)
@@ -678,6 +723,16 @@ class App:
             except Exception:
                 pass
             log.info('stopped')
+
+
+def set_app_id():
+    if sys.platform != 'win32':
+        return
+    import ctypes
+    try:
+        ctypes.windll.shell32.SetCurrentProcessExplicitAppUserModelID('Transcursor.App')
+    except Exception:
+        pass
 
 
 def single_instance() -> bool:
@@ -717,6 +772,7 @@ def _self_check(cfg: dict) -> int:
 
 def main():
     setup_logging()
+    set_app_id()
     if '--check' in sys.argv:
         cfg, _ = st.load()
         raise SystemExit(_self_check(cfg))

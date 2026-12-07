@@ -354,6 +354,39 @@ _REPEAT = re.compile(r'\b(\w+(?:\s+\w+){0,3})(?:\s+\1\b)+', re.IGNORECASE)
 _TAIL_PUNCT = ' \t.,;:!?…"\'«»“”‘’()'
 
 
+def match_source_case(source: str, translated: str) -> str:
+    """Adjust translated text capitalization to match the source text's casing.
+
+    - Preserves internal capitalization (proper nouns, acronyms) produced by NMT.
+    - If source is ALL CAPS (2+ letters), uppercases the translation.
+    - Matches the first alphabetic character's case (upper vs lower) unless the translated
+      word is an acronym (2+ leading uppercase letters like 'УЗИ' or 'США').
+    """
+    if not source or not translated:
+        return translated
+    src_letters = [c for c in source if c.isalpha()]
+    if not src_letters:
+        return translated
+    if len(src_letters) >= 2 and all(c.isupper() for c in src_letters):
+        return translated.upper()
+
+    first_src_upper = src_letters[0].isupper()
+    # Find first alphabetic character in translated text
+    idx = next((i for i, c in enumerate(translated) if c.isalpha()), -1)
+    if idx < 0:
+        return translated
+    if first_src_upper:
+        if translated[idx].islower():
+            return translated[:idx] + translated[idx].upper() + translated[idx + 1:]
+        return translated
+    # Source starts lowercase: keep acronym intact (e.g. "УЗИ", "США", "ННБ")
+    if idx + 1 < len(translated) and translated[idx].isupper() and translated[idx + 1].isupper():
+        return translated
+    if translated[idx].isupper():
+        return translated[:idx] + translated[idx].lower() + translated[idx + 1:]
+    return translated
+
+
 def collapse_repeats(text: str) -> str:
     """'a b b b b' -> 'a b'; 'x y x y' -> 'x y'. Guards against decoder loops."""
     prev = None
@@ -504,11 +537,12 @@ class Translator:
                 res = self.tr.translate_batch(tok_batch, beam_size=self.beam, disable_unk=True,
                                               max_decoding_length=maxlen)
                 out_parts = []
-                for r, (_s, sep) in zip(res, sents):
+                for r, (s, sep) in zip(res, sents):
                     hyp_toks = r.hypotheses[0]
                     if len(sents) == 1:
                         self._hyp_cache[text] = hyp_toks
-                    out_parts.append(collapse_repeats(self.tgt.decode(hyp_toks)).strip() + sep)
+                    tr_sent = match_source_case(s, collapse_repeats(self.tgt.decode(hyp_toks)).strip())
+                    out_parts.append(tr_sent + sep)
                 self._store(key, ''.join(out_parts).strip())
             return self.cache[key]
 
@@ -629,12 +663,13 @@ class NllbTranslator:
                 maxlen = min(256, max(3 * len(s.split()) + 32 for s in src_texts))
                 res = self._run_batch(src_texts, self.beam, 1, maxlen)
                 out_parts = []
-                for r, (_s, sep) in zip(res, sents):
+                for r, (s, sep) in zip(res, sents):
                     hyp_toks = r.hypotheses[0]
                     if len(sents) == 1:
                         self._hyp_cache[text] = hyp_toks
                     decoded = self.tok.decode_tgt(hyp_toks, self.tgt_lang)
-                    out_parts.append(collapse_repeats(decoded).strip() + sep)
+                    tr_sent = match_source_case(s, collapse_repeats(decoded).strip())
+                    out_parts.append(tr_sent + sep)
                 self._store(key, ''.join(out_parts).strip())
             return self.cache[key]
 

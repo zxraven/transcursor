@@ -68,6 +68,18 @@ class TestSentencesAndHyps(unittest.TestCase):
             ('Third paragraph.', ''),
         ])
 
+    def test_match_source_case(self):
+        # Uppercase source start -> uppercase translation start, internal caps preserved
+        self.assertEqual(lc.match_source_case('History rarely unravels.', 'история редко раскрывается.'),
+                         'История редко раскрывается.')
+        # Lowercase source snippet -> lowercase translation start, proper noun inside preserved
+        self.assertEqual(lc.match_source_case('for Stephanie and her mother', 'Для Стефани и её матери'),
+                         'для Стефани и её матери')
+        # Acronym at start stays uppercase even if source starts lowercase
+        self.assertEqual(lc.match_source_case('ultrasound scan', 'УЗИ сканирование'), 'УЗИ сканирование')
+        # ALL CAPS headline stays ALL CAPS
+        self.assertEqual(lc.match_source_case('SYSTEM FAILURE', 'Сбой системы'), 'СБОЙ СИСТЕМЫ')
+
     def test_collapse_repeats_and_tidy(self):
         self.assertEqual(lc.collapse_repeats('дом дом дом'), 'дом')
         self.assertEqual(lc.collapse_repeats('в лесу в лесу тихо'), 'в лесу тихо')

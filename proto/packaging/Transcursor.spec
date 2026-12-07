@@ -21,8 +21,11 @@ hiddenimports = [
     'pystray._win32',
     'PIL._tkinter_finder',
     'tkinter',
+    'tkinter.ttk',
     'tkinter.font',
     'tkinter.messagebox',
+    'tkinter.colorchooser',
+    'tkinter.filedialog',
 ]
 
 for pkg in ('rapidocr', 'ctranslate2', 'onnxruntime', 'tokenizers', 'sentencepiece'):
@@ -76,6 +79,7 @@ exe = EXE(
     upx=False,
     console=False,
     icon='transcursor.ico',
+    version='version_info.py',
 )
 
 coll = COLLECT(
